@@ -299,6 +299,9 @@ h2 {
     transform 0.5s var(--spr, ease),
     border-color 0.2s;
 }
+.mt > .mu {
+  margin-inline-start: 8px;
+}
 .mt:hover {
   transform: translateY(-3px);
   border-color: var(--ac);
