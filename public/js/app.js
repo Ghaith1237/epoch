@@ -132,7 +132,7 @@ function navigate(view) {
 
 function mountNavigation() {
   header.innerHTML = `
-    <span class="logo">aura</span><div id="tabs"><span id="pill"></span>
+    <span class="logo">Epoch</span><div id="tabs"><span id="pill"></span>
     ${tabNames.map((name) => `<button data-v="${name}">${name[0].toUpperCase() + name.slice(1)}</button>`).join("")}
     </div><span class="meta" id="meta"></span><button class="ib" id="th" aria-label="Switch theme"></button>`;
   for (const button of header.querySelectorAll("[data-v]")) {

@@ -1,6 +1,6 @@
-# Aura Planner
+# Epoch
 
-Aura Planner turns long-term goals into weekly plans with tasks, scheduled hours, and progress tracking.
+Epoch turns long-term goals into weekly plans with tasks, scheduled hours, and progress tracking.
 
 Built with Node.js, Express, EJS, vanilla JavaScript, CSS, and private JSON storage. The MVP includes a public landing page, account sign-in, and a planner with task scheduling, hours tracking, monthly statistics, and JSON export.
 
@@ -14,9 +14,9 @@ cp .env.example .env
 node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))'
 ```
 
-Put the generated value in `SESSION_SECRET` in `.env`. Run `npm start` and open [Aura Planner](http://127.0.0.1:3000/). Use `npm run dev` to restart the server automatically after code changes.
+Put the generated value in `SESSION_SECRET` in `.env`. Run `npm start` and open [Epoch](http://127.0.0.1:3000/). Use `npm run dev` to restart the server automatically after code changes.
 
-The first start creates `data/users.json` and `data/plans.json`. Keep this directory private. Run one Aura process per data directory. Both files use atomic replacement. Each synchronous read-modify-write runs to completion in that process.
+The first start creates `data/users.json` and `data/plans.json`. Keep this directory private. Run one Epoch process per data directory. Both files use atomic replacement. Each synchronous read-modify-write runs to completion in that process.
 
 For deployment behind one trusted HTTPS reverse proxy that terminates TLS and sets the forwarded protocol header, use `NODE_ENV=production` and `TRUST_PROXY=1`. The Express server itself listens over HTTP. Sessions use Express's in-memory development store for this phase, so restarting signs users out and multiple instances do not share sessions.
 

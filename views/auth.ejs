@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="en" data-theme="dark">
   <head>
-    <%- include("head", { title: page === "register" ? "Create account · Aura Planner" : "Log in · Aura Planner" }) %>
+    <%- include("head", { title: page === "register" ? "Create account · Epoch" : "Log in · Epoch" }) %>
   </head>
   <body>
     <canvas id="arena" aria-hidden="true"></canvas>
     <%# Account form and validation feedback %>
     <main class="auth-page">
       <section class="card auth-card">
-        <a class="logo" href="/" aria-label="Aura Planner home">aura</a>
+        <a class="logo" href="/" aria-label="Epoch home">Epoch</a>
         <% const registering = page === "register"; %>
         <h1 class="hero"><%= registering ? "Create account" : "Log in" %></h1>
         <% if (error) { %>
@@ -34,7 +34,7 @@
         <% if (registering) { %>
           <p class="mu">Already have an account? <a href="/login">Log in</a></p>
         <% } else { %>
-          <p class="mu">New to Aura? <a href="/register">Create an account</a></p>
+          <p class="mu">New to Epoch? <a href="/register">Create an account</a></p>
         <% } %>
       </section>
     </main>

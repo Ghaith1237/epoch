@@ -14,7 +14,7 @@ export function distributeWeeks(weeks, arcCount) {
 export function renderOnboarding(container, { onPlan, legacyBackup }) {
   container.innerHTML = `
     <section class="card onboarding">
-      <h1 class="hero">Build your plan.</h1>
+      <h1 class="hero">Build your Epoch plan.</h1>
       <form id="onboarding-form">
         <div class="onboarding-fields">
           <label>Plan name<input name="name" required maxlength="80"></label>

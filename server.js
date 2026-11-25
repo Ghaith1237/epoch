@@ -63,9 +63,9 @@ app.use((error, request, response, next) => {
     return response.status(error.status).send("Invalid request.");
   }
   console.error("Aura request failed:", error.message);
-  response.status(500).send("Aura could not complete your request. Please try again.");
+  response.status(500).send("Epoch could not complete your request. Please try again.");
 });
 
 app.listen(port, host, () => {
-  console.log(`Aura Planner is running on http://${host}:${port}`);
+  console.log(`Epoch is running on http://${host}:${port}`);
 });
