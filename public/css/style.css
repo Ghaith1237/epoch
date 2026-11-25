@@ -224,10 +224,6 @@ h2 {
   border-radius: 9px;
   overflow: hidden;
 }
-.trk.big {
-  height: 14px;
-  margin: 14px 0 6px;
-}
 .trk i {
   display: block;
   height: 100%;
@@ -366,12 +362,6 @@ button:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
   gap: 10px;
-}
-.two {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 12px;
-  margin-top: 16px;
 }
 .day {
   background: var(--sf);
@@ -937,4 +927,62 @@ select:focus {
 }
 .onboarding-backup input {
   max-width: 250px;
+}
+
+/* Daily dashboard and shared task editing */
+.dashboard-summary, .dashboard-day {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.dashboard-summary { max-width: 460px; }
+.dashboard-day { align-items: start; }
+.dashboard-day section, .dashboard-summary .card { min-width: 0; }
+.dashboard-day .hr input { width: 5em; margin-inline-start: auto; }
+.hours-name, .profile strong { overflow-wrap: anywhere; }
+#profile-panel button {
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+.edit-task { border: 0; padding: 0; text-align: start; color: inherit; font: inherit; cursor: pointer; }
+.edit-task:hover { text-decoration: underline; }
+.task-dialog, #profile-panel {
+  border: 1px solid var(--ln);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(16px);
+  color: var(--ink);
+  padding: 16px;
+}
+.task-dialog { margin: auto; width: min(360px, 90vw); }
+.task-dialog label { display: grid; gap: 4px; margin-bottom: 12px; }
+.task-dialog::backdrop { background: #0007; }
+
+/* Profile disclosure and narrow header */
+.profile { position: relative; }
+#profile-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 190px;
+}
+#profile-panel button { display: block; width: 100%; text-align: left; padding: 8px 0; }
+#profile-panel button:hover { color: var(--ac); }
+body:has(#tabs) > .sign-out { display: none; }
+@media (max-width: 640px) {
+  #top { gap: 4px; padding-inline: 6px; }
+  #tabs button { padding-inline: clamp(5px, 1.8vw, 12px); }
+  .dashboard-day { grid-template-columns: 1fr; }
+}
+/* At phone widths where one row no longer fits, give navigation its own row. */
+@media (max-width: 360px) {
+  #top { display: grid; grid-template-columns: 1fr auto auto; }
+  #top:empty { display: none; }
+  #top .logo { display: inline-flex; }
+  #tabs { grid-row: 2; grid-column: 1 / -1; }
+  #th { grid-column: 2; grid-row: 1; }
+  .profile { grid-column: 3; grid-row: 1; z-index: 2; }
 }

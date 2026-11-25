@@ -3,7 +3,7 @@
   <head>
     <%- include("head", { title: "Epoch" }) %>
   </head>
-  <body data-user-id="<%= userId %>" data-csrf-token="<%= csrfToken %>">
+  <body data-user-name="<%= userName %>" data-user-id="<%= userId %>" data-csrf-token="<%= csrfToken %>">
     <%# Office and planner view mount points %>
     <canvas id="arena"></canvas>
     <header id="top"></header>
@@ -12,7 +12,7 @@
     <div id="toast"></div>
     <div id="pills"></div>
     <%# Session control %>
-    <form class="sign-out" action="/logout" method="post">
+    <form id="logout-form" class="sign-out" action="/logout" method="post">
       <input type="hidden" name="csrfToken" value="<%= csrfToken %>">
       <button class="btn g" type="submit">Log out</button>
     </form>

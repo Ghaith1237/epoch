@@ -2,12 +2,16 @@
 import { hoursOverBudget } from "./stats.js";
 import { animateCompletion, escapeHtml } from "./ui.js";
 
-export function taskEditor(goals, selectedGoalId) {
+function goalOptions(goals, selectedGoalId) {
   const options = goals.map((goal) =>
     `<option value="${goal.id}" ${goal.id === selectedGoalId ? "selected" : ""}>${escapeHtml(goal.name)}</option>`);
+  return '<option value="">No goal</option>' + options.join("");
+}
+
+export function taskEditor(goals, selectedGoalId) {
   return `<div class="add">
     <input placeholder="Add task" aria-label="Add task">
-    <div class="ar"><select aria-label="Goal"><option value="">No goal</option>${options.join("")}</select></div>
+    <div class="ar"><select aria-label="Goal">${goalOptions(goals, selectedGoalId)}</select></div>
   </div>`;
 }
 
@@ -17,13 +21,13 @@ export function taskRows(tasks, goals) {
     const marker = goal ? `<span class="ch" title="${escapeHtml(goal.name)}" style="--c:${goal.color}"></span>` : "";
     return `<div class="task ${task.done ? "done" : ""}" draggable="true" data-id="${task.id}">
       <button class="cb" aria-label="Toggle"><svg viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3"/></svg></button>
-      <span class="tt">${escapeHtml(task.text)}</span>${marker}
+      <button class="tt edit-task" title="Edit task" aria-label="Edit task: ${escapeHtml(task.text)}">${escapeHtml(task.text)}</button>${marker}
       <button class="x" aria-label="Delete">✕</button>
     </div>`;
   }).join("");
 }
 
-export function createTaskController({ week, state, save, notify }) {
+export function createTaskController({ plan, week, state, save, notify }) {
   let draggedTask = null;
 
   function locationFor(card) {
@@ -53,6 +57,7 @@ export function createTaskController({ week, state, save, notify }) {
   function bindList(card, tasks) {
     for (const row of card.querySelectorAll(".task")) {
       const task = tasks.find((entry) => entry.id === row.dataset.id);
+      row.querySelector(".edit-task").onclick = () => editTask(task, plan.goals, save);
       row.querySelector(".cb").onclick = (event) => {
         const button = event.currentTarget;
         button.disabled = true;
@@ -95,4 +100,31 @@ export function createTaskController({ week, state, save, notify }) {
   }
 
   return { bindEditor, bindList };
+}
+
+
+// Edit text and goal together using the existing authenticated task update.
+function editTask(task, goals, save) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "task-dialog";
+  dialog.setAttribute("aria-label", "Edit task");
+  dialog.innerHTML = `<form><h2>Edit task</h2>
+    <label>Task<input name="text" maxlength="500" required></label>
+    <label>Goal<select name="goal">${goalOptions(goals, task.goalId)}</select></label>
+    <button class="btn">Save</button> <button class="btn g" type="button">Cancel</button></form>`;
+  const form = dialog.querySelector("form");
+  form.elements.text.value = task.text;
+  form.querySelector("[type=button]").onclick = () => dialog.close();
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const button = form.querySelector(".btn");
+    button.disabled = true;
+    await save("/tasks/" + task.id, "PATCH", {
+      text: form.elements.text.value.trim(), goalId: form.elements.goal.value,
+    }, "Saved", () => dialog.close());
+    button.disabled = false;
+  };
+  dialog.onclose = () => dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
 }

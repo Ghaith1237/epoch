@@ -116,7 +116,7 @@ export function renderPlan(container, { plan, state, save, navigate, notify }) {
   }
 }
 
-// Week and Today share the same task cards and hour inputs.
+// Week and Dashboard share the same task cards and hour inputs.
 function dailyCard(day, context, title, subtitle = "") {
   const { plan, state } = context;
   return `<div class="day ${day.date === todayDate() ? "today" : ""}" data-day="${day.date}">
@@ -126,20 +126,21 @@ function dailyCard(day, context, title, subtitle = "") {
   </div>`;
 }
 
-function deliverableCard(week, context, editable) {
+function deliverableCard(week, context) {
   const { plan, state } = context;
-  const title = editable ? "Weekly deliverables" : "This week's deliverables";
-  return `<div class="day" data-deliverables ${editable ? 'style="min-height:0;margin-bottom:10px"' : ""}>
-    <div class="dn">${title}</div>${editable ? taskEditor(plan.goals, state.selectedGoalId) : ""}
+  return `<div class="day" data-deliverables style="min-height:0;margin-bottom:10px">
+    <div class="dn">Weekly deliverables</div>${taskEditor(plan.goals, state.selectedGoalId)}
     <div class="dl" id="dv">${taskRows(week.deliverables, plan.goals)}</div>
   </div>`;
 }
 
-function bindTaskCards(container, week, days, context, editableDeliverables) {
+export function bindTaskCards(container, week, days, context) {
   const tasks = createTaskController({ ...context, week });
   const deliverables = container.querySelector("[data-deliverables]");
-  if (editableDeliverables) tasks.bindEditor(deliverables);
-  tasks.bindList(deliverables, week.deliverables);
+  if (deliverables) {
+    tasks.bindEditor(deliverables);
+    tasks.bindList(deliverables, week.deliverables);
+  }
   for (const day of days) {
     const card = container.querySelector(`[data-day="${day.date}"]`);
     tasks.bindEditor(card);
@@ -174,7 +175,7 @@ export function renderWeek(container, context) {
       <button class="btn g" id="nx" ${index === plan.weeks.length - 1 ? "disabled" : ""}>Next</button>
     </div>
     ${renderWeekBudget(week, plan.goals, index === 0)}
-    ${deliverableCard(week, context, true)}
+    ${deliverableCard(week, context)}
     <div class="days">${cards.join("")}</div>`;
   for (const [button, destination] of [["pv", index - 1], ["nx", index + 1], ["nw", todayIndex]]) {
     container.querySelector("#" + button).onclick = () => {
@@ -188,26 +189,7 @@ export function renderWeek(container, context) {
   container.querySelector("#cp").onclick = () => {
     save("/budget", "PATCH", { weekId: week.id, hours: plan.weeks[index - 1].hoursBudget }, "Copied from last week");
   };
-  bindTaskCards(container, week, week.days, context, true);
-}
-
-export function renderToday(container, context) {
-  const { week, day } = getToday(context.plan);
-  if (!day) {
-    const upcoming = todayDate() < context.plan.startDate;
-    container.innerHTML = `<h1 class="hero">Today</h1><div class="day"><p class="mu">${upcoming
-      ? "Your plan starts " + displayDate(context.plan.startDate) + "."
-      : "Your plan has ended."}</p></div>`;
-    return;
-  }
-
-  const completed = day.tasks.filter((task) => task.done).length;
-  container.innerHTML = `
-    <h1 class="hero">${displayDate(day.date, { weekday: "long" })}.</h1>
-    <div class="trk big"><i data-w="${calculateTaskProgress(day.tasks)}"></i></div>
-    <p class="mu">${completed} of ${day.tasks.length} done today</p>
-    <div class="two">${dailyCard(day, context, "Today")}${deliverableCard(week, context, false)}</div>`;
-  bindTaskCards(container, week, [day], context, false);
+  bindTaskCards(container, week, week.days, context);
 }
 
 export function renderSettings(container, { plan, notify, resetPlan }) {

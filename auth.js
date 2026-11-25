@@ -45,7 +45,12 @@ function verifyCsrf(request, response, next) {
 // Account lookup also invalidates dashboard access if the stored account is gone.
 function requireLogin(request, response, next) {
   const userId = request.session.userId;
-  if (userId && readUsers().some((user) => user.id === userId)) return next();
+  const account = userId && readUsers().find((user) => user.id === userId);
+  if (account) {
+    // Only the signed-in account's display name is needed by the planner template.
+    response.locals.userName = account.name;
+    return next();
+  }
   if (request.originalUrl.startsWith("/api/"))
     return response.status(401).json({ error: "Your session expired. Sign in again." });
   return response.redirect("/login");

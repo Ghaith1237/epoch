@@ -23,10 +23,11 @@ export function hoursOverBudget(week) {
   return roundHours(Math.max(0, calculateWeekHours(week) - week.hoursBudget));
 }
 
-export function renderDayHours(day, goals) {
+export function renderDayHours(day, goals, showNames = false) {
   const inputs = goals.map((goal) => `
     <div class="hr" style="--c:${goal.color}" title="${escapeHtml(goal.name)}">
       <span class="ch"></span>
+      ${showNames ? `<span class="hours-name">${escapeHtml(goal.name)}</span>` : ""}
       <input data-hours-goal="${goal.id}" type="number" min="0" step=".5"
         value="${day.hours[goal.id] || ""}" placeholder="0" aria-label="${escapeHtml(goal.name)} hours">
     </div>`).join("");
