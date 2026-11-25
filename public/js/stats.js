@@ -1,0 +1,119 @@
+// Numeric hour totals, budget feedback and calendar-month statistics.
+import { displayDate } from "./dates.mjs";
+import { escapeHtml } from "./ui.js";
+
+export function calculateWeekHours(week, goalId) {
+  let hours = 0;
+  for (const day of week.days) {
+    hours += goalId ? (day.hours[goalId] || 0) : sumHours(day.hours);
+  }
+  return hours;
+}
+
+function sumHours(hoursByGoal) {
+  return Object.values(hoursByGoal).reduce((total, hours) => total + hours, 0);
+}
+
+function roundHours(hours) {
+  return Number(hours.toFixed(1));
+}
+
+export function hoursOverBudget(week) {
+  if (week.hoursBudget <= 0) return 0;
+  return roundHours(Math.max(0, calculateWeekHours(week) - week.hoursBudget));
+}
+
+export function renderDayHours(day, goals) {
+  const inputs = goals.map((goal) => `
+    <div class="hr" style="--c:${goal.color}" title="${escapeHtml(goal.name)}">
+      <span class="ch"></span>
+      <input data-hours-goal="${goal.id}" type="number" min="0" step=".5"
+        value="${day.hours[goal.id] || ""}" placeholder="0" aria-label="${escapeHtml(goal.name)} hours">
+    </div>`).join("");
+  return `<div class="hs">${inputs}<div class="mu">${roundHours(sumHours(day.hours))}h this day</div></div>`;
+}
+
+export function renderWeekBudget(week, goals, firstWeek) {
+  const total = roundHours(calculateWeekHours(week));
+  const over = hoursOverBudget(week);
+  let message = "Set your weekly hours to see if your days add up.";
+  if (over) {
+    message = `<span class="warn">Your days add up to ${total}h, over your ${week.hoursBudget}h by ${over}h. Trim a day.</span>`;
+  } else if (week.hoursBudget) {
+    message = `<span class="okk">${total}h planned of ${week.hoursBudget}h · ${roundHours(week.hoursBudget - total)}h free</span>`;
+  }
+
+  const tracks = [];
+  const totals = [];
+  for (const goal of goals) {
+    const hours = calculateWeekHours(week, goal.id);
+    const width = hours / Math.max(week.hoursBudget, total, 1) * 100;
+    tracks.push(`<i style="--c:${goal.color}" data-w="${width}"></i>`);
+    totals.push(`<div class="br" style="grid-template-columns:1fr auto"><span class="ch" style="--c:${goal.color}">${escapeHtml(goal.name)}</span><b>${roundHours(hours)}h</b></div>`);
+  }
+  return `<div class="card">
+    <div class="bar"><b class="dn">Hours this week</b>
+      <input id="tot" type="number" min="0" step=".5" value="${week.hoursBudget || ""}" placeholder="Weekly hours" aria-label="Weekly hours" style="width:130px">
+      <button class="btn g" id="cp" ${firstWeek ? "disabled" : ""}>Copy last week</button>
+    </div><p class="mu" style="margin:0">${message}</p>
+    <div class="split ${over ? "over" : ""}">${tracks.join("")}</div>${totals.join("")}
+  </div>`;
+}
+
+export function getMonthlyHours(plan, monthKey) {
+  const goalTotals = new Map(plan.goals.map((goal) => [goal.id, 0]));
+  const dayTotals = new Map();
+  let total = 0;
+
+  // Group real dated entries, even when a plan week straddles two months.
+  for (const week of plan.weeks) {
+    for (const day of week.days) {
+      if (!day.date.startsWith(monthKey + "-")) continue;
+      const dayHours = sumHours(day.hours);
+      dayTotals.set(Number(day.date.slice(-2)), dayHours);
+      total += dayHours;
+      for (const [goalId, hours] of Object.entries(day.hours)) {
+        goalTotals.set(goalId, goalTotals.get(goalId) + hours);
+      }
+    }
+  }
+  return { goalTotals, dayTotals, total };
+}
+
+export function renderStats(container, { plan, state, render }) {
+  const month = new Date();
+  month.setDate(1);
+  month.setMonth(month.getMonth() + state.monthOffset);
+  const year = month.getFullYear();
+  const monthNumber = month.getMonth() + 1;
+  const monthKey = `${year}-${String(monthNumber).padStart(2, "0")}`;
+  const monthLabel = displayDate(monthKey + "-01", { month: "long", year: "numeric" });
+  const daysInMonth = new Date(year, monthNumber, 0).getDate();
+  const { goalTotals, dayTotals, total } = getMonthlyHours(plan, monthKey);
+  const slices = [];
+  const rows = [];
+  for (const goal of plan.goals) {
+    const hours = goalTotals.get(goal.id);
+    const share = total ? hours / total * 100 : 0;
+    slices.push(`<i style="--c:${goal.color}" data-w="${share}"></i>`);
+    rows.push(`<div class="br"><span class="ch" style="--c:${goal.color}">${escapeHtml(goal.name)}</span>
+      <b>${roundHours(hours)}h</b><div class="trk"><i style="background:${goal.color}" data-w="${share}"></i></div><span class="mu">${Math.round(share)}%</span></div>`);
+  }
+  const maximum = Math.max(1, ...dayTotals.values());
+  const bars = [];
+  for (let day = 1; day <= daysInMonth; day++) {
+    const hours = dayTotals.get(day) || 0;
+    bars.push(`<div class="db" title="Day ${day}: ${roundHours(hours)}h"><i style="--h:${Math.max(3, hours / maximum * 100)}%;--i:${day - 1}"></i><span>${day}</span></div>`);
+  }
+  container.innerHTML = `
+    <h1 class="hero">${monthLabel}.</h1><p class="mu">${roundHours(total)}h in total, from the hours you set each day.</p>
+    <div class="bar"><button class="btn g" id="pm">Previous month</button><button class="btn g" id="tm">This month</button><button class="btn g" id="nm">Next month</button></div>
+    <div class="card"><div class="split">${slices.join("")}</div>${rows.join("")}</div>
+    <h2>Hours per day</h2><div class="dbars">${bars.join("")}</div>`;
+  for (const [button, offset] of [["pm", -1], ["tm", 0], ["nm", 1]]) {
+    container.querySelector("#" + button).onclick = () => {
+      state.monthOffset = offset === 0 ? 0 : state.monthOffset + offset;
+      render();
+    };
+  }
+}

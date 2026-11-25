@@ -1,0 +1,80 @@
+// Shared HTML escaping, toast messages and the original planner transitions.
+
+export function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+}
+
+export function showToast(message) {
+  const toast = document.createElement("div");
+  toast.className = "ti";
+  toast.textContent = message;
+  document.getElementById("toast").append(toast);
+  setTimeout(() => toast.remove(), 2200);
+}
+
+// Sample the same spring curve used by the original interface.
+const springSamples = [];
+for (let index = 0; index <= 40; index++) {
+  const time = index / 40;
+  springSamples.push((1 - Math.exp(-8 * time) * Math.cos(13 * time)).toFixed(3));
+}
+const springEasing = `linear(${springSamples.join(",")})`;
+
+export function initializeEffects() {
+  document.documentElement.style.setProperty("--spr", springEasing);
+  addEventListener("pointermove", (event) => {
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty("--mx", event.clientX + "px");
+    rootStyle.setProperty("--my", event.clientY + "px");
+    const panel = event.target.closest?.(".day,.arc,.mt,.card");
+    if (!panel) return;
+    const bounds = panel.getBoundingClientRect();
+    panel.style.setProperty("--cx", event.clientX - bounds.left + "px");
+    panel.style.setProperty("--cy", event.clientY - bounds.top + "px");
+  });
+}
+
+export function animateView(view) {
+  // Wait for the initial widths to be painted before changing progress bars.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    for (const bar of view.querySelectorAll("[data-w]")) bar.style.width = bar.dataset.w + "%";
+  }));
+  if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  Array.from(view.children).forEach((element, index) => {
+    element.animate([
+      { opacity: 0, transform: "translateY(24px) scale(.97)" },
+      { opacity: 1, transform: "none" },
+    ], { duration: 850, delay: index * 55, easing: springEasing, fill: "backwards" });
+  });
+}
+
+export function animateCompletion(button) {
+  if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  const bounds = button.getBoundingClientRect();
+  const colors = ["#2B3BFF", "#FF5A36", "#12B76A", "#FFC23D"];
+  for (let index = 0; index < 14; index++) {
+    const particle = document.createElement("div");
+    particle.className = "burst";
+    particle.style.left = bounds.left + bounds.width / 2 + "px";
+    particle.style.top = bounds.top + bounds.height / 2 + "px";
+    particle.style.background = colors[index % colors.length];
+    const angle = index / 14 * Math.PI * 2;
+    const distance = 28 + Math.random() * 34;
+    document.body.append(particle);
+    particle.animate([
+      { transform: "translate(0,0) rotate(0)", opacity: 1 },
+      { transform: `translate(${Math.cos(angle) * distance}px,${Math.sin(angle) * distance}px) rotate(180deg) scale(.2)`, opacity: 0 },
+    ], { duration: 650, easing: "cubic-bezier(.2,.8,.3,1)" }).onfinish = () => particle.remove();
+  }
+}
+
+export function animateStatus(container) {
+  if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  Array.from(container.children).forEach((pill, index) => {
+    pill.animate([
+      { opacity: 0, transform: "translateX(30px)" },
+      { opacity: 1, transform: "none" },
+    ], { duration: 700, delay: index * 80, easing: springEasing, fill: "backwards" });
+  });
+}

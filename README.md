@@ -6,7 +6,7 @@ Built with Node.js, Express, EJS, vanilla JavaScript, CSS, and JSON account stor
 
 ## Run locally
 
-Use Node.js 22 or newer and npm.
+Use Node.js 22.12 or newer and npm.
 
 ```sh
 npm ci
@@ -22,9 +22,9 @@ For deployment behind one trusted HTTPS reverse proxy that terminates TLS and se
 
 ## Temporary planner storage
 
-Accounts are stored on the server. Plans and theme preferences are temporarily stored in the browser under keys that include the authenticated account ID. This prevents accidental mixing between accounts in normal use. Browser storage is accessible to anyone with access to the same browser profile and origin, so it is not a security boundary. Authenticated server-side plan persistence is a later phase.
+Accounts are stored on the server. Phase 3 creates a dated plan with 1–104 weeks, 1–20 goals, and customizable arcs. Express validates onboarding and returns the generated plan. Plans and theme preferences are temporarily stored in the browser under keys that include the authenticated account ID. This prevents accidental mixing between accounts in normal use. Browser storage is accessible to anyone with access to the same browser profile and origin, so it is not a security boundary. Authenticated server-side plan persistence is a later phase.
 
-Phase 1 storage keys are left intact. To move a legacy plan, export it from the prototype on its original origin and import the backup while signed in to the intended account.
+Phase 1 and Phase 2 storage keys are left intact. Onboarding can export the account’s previous Phase 2 data when it exists on this origin. Phase 3 accepts its own backup format. Keep earlier backups for use with their original version. Reset only removes the current Phase 3 plan.
 
 ## Project conventions
 

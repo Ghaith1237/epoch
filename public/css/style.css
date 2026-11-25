@@ -1,3 +1,4 @@
+/* Theme variables */
 :root {
   --bg: #090a0f;
   --sf: rgba(20, 22, 32, 0.6);
@@ -25,6 +26,7 @@
   --hot: #ff5a36;
   --ok: #12b76a;
 }
+/* Global layout */
 * {
   box-sizing: border-box;
 }
@@ -41,6 +43,7 @@ body {
     system-ui,
     sans-serif;
 }
+/* Planner navigation */
 #top {
   position: sticky;
   top: 0;
@@ -102,6 +105,7 @@ body {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* View layout and typography */
 main {
   max-width: 1080px;
   margin: 0 auto;
@@ -132,6 +136,7 @@ h2 {
   font-stretch: 85%;
   margin: 34px 0 10px;
 }
+/* Plan timeline, arcs and progress */
 .run {
   display: flex;
   gap: 24px;
@@ -309,6 +314,7 @@ h2 {
   width: var(--p);
   background: var(--ac);
 }
+/* Form fields and buttons */
 input {
   width: 100%;
   font: inherit;
@@ -352,6 +358,7 @@ button:focus-visible {
   flex-wrap: wrap;
   margin: 12px 0;
 }
+/* Weekly and daily planner */
 .days {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
@@ -375,7 +382,7 @@ button:focus-visible {
     box-shadow 0.3s,
     transform 0.6s var(--spr, ease);
 }
-.day.today {
+.days .day.today {
   box-shadow: 0 0 0 2px var(--hot);
 }
 .day.over {
@@ -394,6 +401,7 @@ button:focus-visible {
   min-height: 50px;
   flex: 1;
 }
+/* Task rows and completion controls */
 .task {
   display: flex;
   gap: 10px;
@@ -477,6 +485,7 @@ button:focus-visible {
     opacity: 0.6;
   }
 }
+/* Completion particles and toasts */
 .burst {
   position: fixed;
   width: 7px;
@@ -510,6 +519,7 @@ button:focus-visible {
     transform: translateY(10px);
   }
 }
+/* Animated office background */
 #arena {
   position: fixed;
   inset: 0;
@@ -532,60 +542,7 @@ button:focus-visible {
     rgba(0, 0, 0, 0.4) 100%
   );
 }
-#grid {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
-  background-size: 44px 44px;
-  -webkit-mask-image: radial-gradient(
-    320px at var(--mx, 50%) var(--my, 30%),
-    #000,
-    transparent
-  );
-  mask-image: radial-gradient(
-    320px at var(--mx, 50%) var(--my, 30%),
-    #000,
-    transparent
-  );
-}
-.blob {
-  position: fixed;
-  z-index: -1;
-  width: 46vmax;
-  height: 46vmax;
-  border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0.2;
-  pointer-events: none;
-  animation: drift 26s ease-in-out infinite alternate;
-}
-.b1 {
-  background: #22d3ee;
-  top: -16vmax;
-  left: -10vmax;
-}
-.b2 {
-  background: #8b5cf6;
-  bottom: -20vmax;
-  right: -12vmax;
-  animation-duration: 33s;
-}
-.b3 {
-  background: #0ea5e9;
-  opacity: 0.1;
-  top: 35%;
-  left: 40%;
-  animation-duration: 39s;
-}
-@keyframes drift {
-  to {
-    transform: translate(9vmax, 6vmax) scale(1.15);
-  }
-}
+/* Glass panels and pointer highlights */
 .day,
 .arc,
 .mt,
@@ -636,6 +593,7 @@ button:focus-visible {
 button:active {
   transform: scale(0.96);
 }
+/* Task editors and goal selectors */
 .add {
   display: flex;
   flex-direction: column;
@@ -660,12 +618,6 @@ option {
   background: #14161f;
   color: #edeef3;
 }
-.ar .hh {
-  width: 58px;
-  border: 1px solid var(--ln);
-  border-radius: 8px;
-  padding: 4px 6px;
-}
 .ch {
   display: flex;
   align-items: center;
@@ -682,6 +634,7 @@ option {
   background: var(--c);
   box-shadow: 0 0 8px var(--c);
 }
+/* Hours allocation and budgets */
 .split {
   display: flex;
   gap: 2px;
@@ -716,10 +669,6 @@ option {
 .br b {
   font-variant-numeric: tabular-nums;
 }
-.trk i.ov {
-  background: var(--hot);
-  box-shadow: 0 0 12px var(--hot);
-}
 .hs {
   display: flex;
   flex-direction: column;
@@ -739,10 +688,6 @@ option {
   font-size: 12px;
   text-align: center;
 }
-.hr.bad input:first-of-type {
-  border-color: var(--hot);
-  box-shadow: 0 0 8px rgba(255, 107, 74, 0.45);
-}
 .warn {
   color: var(--hot);
   font-weight: 600;
@@ -760,6 +705,7 @@ option {
 .okk {
   color: var(--ok);
 }
+/* Monthly statistics chart */
 .dbars {
   display: flex;
   gap: 4px;
@@ -787,6 +733,7 @@ option {
   animation: grow 0.7s both;
   animation-delay: calc(var(--i) * 18ms);
 }
+/* Theme and interaction finishing rules */
 :root[data-theme="light"] #arena {
   opacity: 0.6;
 }
@@ -869,6 +816,7 @@ select:focus {
   transform: rotate(30deg) scale(1.08);
   border-color: var(--ac);
 }
+/* Office status indicators */
 #pills {
   position: fixed;
   right: 20px;
@@ -910,6 +858,7 @@ select:focus {
 .pl span {
   color: var(--mu);
 }
+/* Responsive and reduced-motion rules */
 @media (max-width: 1180px) {
   #pills {
     display: none;
@@ -947,4 +896,42 @@ select:focus {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Plan setup uses the existing glass cards and form controls. */
+.onboarding {
+  max-width: 760px;
+  margin: 5vh auto 0;
+}
+.onboarding-fields,
+.onboarding-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.onboarding fieldset {
+  min-width: 0;
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+}
+.onboarding legend {
+  padding: 0 6px;
+}
+.onboarding-row {
+  margin-bottom: 12px;
+}
+.onboarding label {
+  display: block;
+}
+.onboarding-backup {
+  margin-top: 18px;
+}
+.onboarding-backup label {
+  color: var(--ink);
+}
+.onboarding-backup input {
+  max-width: 250px;
 }

@@ -1,3 +1,4 @@
+// Account routes, session checks and shared CSRF protection.
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const { randomBytes, timingSafeEqual } = require("node:crypto");
@@ -30,32 +31,32 @@ function csrfToken(session) {
   return session.csrfToken;
 }
 
-function verifyCsrf(req, res, next) {
-  const expected = Buffer.from(req.session.csrfToken || "");
-  const received = Buffer.from(textField(req.body?.csrfToken));
+function verifyCsrf(request, response, next) {
+  const expected = Buffer.from(request.session.csrfToken || "");
+  const received = Buffer.from(textField(request.get("X-CSRF-Token") || request.body?.csrfToken));
   if (!expected.length || expected.length !== received.length ||
       !timingSafeEqual(expected, received)) {
-    return res.status(403).send("This form has expired. Go back and reload it before trying again.");
+    return response.status(403).send("This form has expired. Go back and reload it before trying again.");
   }
   next();
 }
 
 // Account lookup also invalidates dashboard access if the stored account is gone.
-function requireLogin(req, res, next) {
-  const userId = req.session.userId;
+function requireLogin(request, response, next) {
+  const userId = request.session.userId;
   if (!userId || !readUsers().some((user) => user.id === userId)) {
-    return res.redirect("/login");
+    return response.redirect("/login");
   }
   next();
 }
 
-function renderAuthForm(req, res, page, values = {}) {
-  res.render("auth", {
+function renderAuthForm(request, response, page, values = {}) {
+  response.render("auth", {
     page,
     name: "",
     email: "",
     error: "",
-    csrfToken: csrfToken(req.session),
+    csrfToken: csrfToken(request.session),
     ...values,
   });
 }
@@ -63,70 +64,70 @@ function renderAuthForm(req, res, page, values = {}) {
 // Registration, login and logout
 function createAuthRouter(cookieName, cookieOptions) {
   const router = express.Router();
-  router.use(["/register", "/login", "/dashboard", "/logout"], (req, res, next) => {
-    res.set("Cache-Control", "no-store");
+  router.use(["/register", "/login", "/dashboard", "/logout"], (request, response, next) => {
+    response.set("Cache-Control", "no-store");
     next();
   });
 
-  router.get("/register", (req, res) => renderAuthForm(req, res, "register"));
-  router.get("/login", (req, res) => renderAuthForm(req, res, "login"));
+  router.get("/register", (request, response) => renderAuthForm(request, response, "register"));
+  router.get("/login", (request, response) => renderAuthForm(request, response, "login"));
 
-  router.post("/register", verifyCsrf, async (req, res) => {
-    const name = textField(req.body.name).trim();
-    const email = normalizeEmail(req.body.email);
-    const password = textField(req.body.password);
-    const confirmation = textField(req.body.confirmPassword);
+  router.post("/register", verifyCsrf, async (request, response) => {
+    const name = textField(request.body.name).trim();
+    const email = normalizeEmail(request.body.email);
+    const password = textField(request.body.password);
+    const confirmation = textField(request.body.confirmPassword);
     const error = registrationError(name, email, password, confirmation);
 
-    if (error) return renderAuthForm(req, res.status(400), "register", { name, email, error });
+    if (error) return renderAuthForm(request, response.status(400), "register", { name, email, error });
     const passwordHash = await bcrypt.hash(password, 10);
     if (!addUser({ name, email, passwordHash })) {
-      return renderAuthForm(req, res.status(409), "register", {
+      return renderAuthForm(request, response.status(409), "register", {
         name, email, error: "That email is already registered.",
       });
     }
-    res.redirect(303, "/login");
+    response.redirect(303, "/login");
   });
 
-  router.post("/login", verifyCsrf, async (req, res, next) => {
-    const email = normalizeEmail(req.body.email);
-    const password = textField(req.body.password);
+  router.post("/login", verifyCsrf, async (request, response, next) => {
+    const email = normalizeEmail(request.body.email);
+    const password = textField(request.body.password);
     const user = readUsers().find((entry) => entry.email === email);
 
     if (!user || !password || bcrypt.truncates(password) ||
         !(await bcrypt.compare(password, user.passwordHash))) {
-      return renderAuthForm(req, res.status(401), "login", {
+      return renderAuthForm(request, response.status(401), "login", {
         email, error: "Invalid email or password.",
       });
     }
 
     // A fresh session ID prevents reuse of the pre-login session after sign-in.
-    req.session.regenerate((error) => {
+    request.session.regenerate((error) => {
       if (error) return next(error);
-      req.session.userId = user.id;
-      req.session.save((saveError) => {
+      request.session.userId = user.id;
+      request.session.save((saveError) => {
         if (saveError) return next(saveError);
-        res.redirect(303, "/dashboard");
+        response.redirect(303, "/dashboard");
       });
     });
   });
 
-  router.get("/dashboard", requireLogin, (req, res) => {
-    res.render("dashboard", {
-      userId: req.session.userId,
-      csrfToken: csrfToken(req.session),
+  router.get("/dashboard", requireLogin, (request, response) => {
+    response.render("dashboard", {
+      userId: request.session.userId,
+      csrfToken: csrfToken(request.session),
     });
   });
 
-  router.post("/logout", requireLogin, verifyCsrf, (req, res, next) => {
-    req.session.destroy((error) => {
+  router.post("/logout", requireLogin, verifyCsrf, (request, response, next) => {
+    request.session.destroy((error) => {
       if (error) return next(error);
-      res.clearCookie(cookieName, cookieOptions);
-      res.redirect(303, "/");
+      response.clearCookie(cookieName, cookieOptions);
+      response.redirect(303, "/");
     });
   });
 
   return router;
 }
 
-module.exports = { createAuthRouter };
+module.exports = { createAuthRouter, requireLogin, verifyCsrf };

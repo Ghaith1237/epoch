@@ -4,7 +4,8 @@ require("dotenv").config({ path: path.join(__dirname, ".env") });
 
 const express = require("express");
 const session = require("express-session");
-const { createAuthRouter } = require("./auth");
+const { createAuthRouter, requireLogin, verifyCsrf } = require("./auth");
+const { generatePlan, validateOnboarding } = require("./utils/plan");
 const { initializeUsers } = require("./utils/users");
 
 const app = express();
@@ -23,8 +24,8 @@ initializeUsers();
 app.disable("x-powered-by");
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
-app.use((req, res, next) => {
-  res.set("Content-Security-Policy", [
+app.use((request, response, next) => {
+  response.set("Content-Security-Policy", [
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
@@ -50,15 +51,25 @@ app.use(session({
 }));
 
 // Public and authenticated pages
-app.get("/", (req, res) => res.render("landing"));
+app.get("/", (request, response) => response.render("landing"));
 app.use(createAuthRouter(cookieName, cookieOptions));
-app.use((error, req, res, next) => {
-  if (res.headersSent) return next(error);
+
+// Generate an initial plan from validated settings without writing it to disk.
+app.post("/api/plans/generate", requireLogin, verifyCsrf,
+  express.json({ limit: "64kb" }), (request, response) => {
+    const error = validateOnboarding(request.body);
+    response.set("Cache-Control", "no-store");
+    if (error) return response.status(400).json({ error });
+    response.status(201).json(generatePlan(request.body, request.session.userId));
+  },
+);
+app.use((error, request, response, next) => {
+  if (response.headersSent) return next(error);
   if (error.status >= 400 && error.status < 500) {
-    return res.status(error.status).send("Invalid request.");
+    return response.status(error.status).send("Invalid request.");
   }
   console.error("Aura request failed:", error.message);
-  res.status(500).send("Aura could not complete your request. Please try again.");
+  response.status(500).send("Aura could not complete your request. Please try again.");
 });
 
 app.listen(port, host, () => {

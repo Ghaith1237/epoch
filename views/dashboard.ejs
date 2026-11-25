@@ -3,13 +3,15 @@
   <head>
     <%- include("head", { title: "Aura Planner" }) %>
   </head>
-  <body data-user-id="<%= userId %>">
+  <body data-user-id="<%= userId %>" data-csrf-token="<%= csrfToken %>">
+    <%# Office and planner view mount points %>
     <canvas id="arena"></canvas>
     <header id="top"></header>
     <main id="main"></main>
     <div id="tip"></div>
     <div id="toast"></div>
     <div id="pills"></div>
+    <%# Session control %>
     <form class="sign-out" action="/logout" method="post">
       <input type="hidden" name="csrfToken" value="<%= csrfToken %>">
       <button class="btn g" type="submit">Log out</button>
