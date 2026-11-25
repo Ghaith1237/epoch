@@ -2,7 +2,7 @@
 
 Aura Planner turns long-term goals into weekly plans with tasks, scheduled hours, and progress tracking.
 
-Built with Node.js, Express, EJS, vanilla JavaScript, CSS, and JSON account storage. The MVP includes a public landing page, account sign-in, and a planner with task scheduling, hours tracking, monthly statistics, and backup import/export.
+Built with Node.js, Express, EJS, vanilla JavaScript, CSS, and private JSON storage. The MVP includes a public landing page, account sign-in, and a planner with task scheduling, hours tracking, monthly statistics, and JSON export.
 
 ## Run locally
 
@@ -16,15 +16,15 @@ node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))'
 
 Put the generated value in `SESSION_SECRET` in `.env`. Run `npm start` and open [Aura Planner](http://127.0.0.1:3000/). Use `npm run dev` to restart the server automatically after code changes.
 
-The first start creates `data/users.json`. Keep this directory private. Run one Aura process per data directory. The account file is atomically replaced, and registration writes are serialized within that process.
+The first start creates `data/users.json` and `data/plans.json`. Keep this directory private. Run one Aura process per data directory. Both files use atomic replacement. Each synchronous read-modify-write runs to completion in that process.
 
 For deployment behind one trusted HTTPS reverse proxy that terminates TLS and sets the forwarded protocol header, use `NODE_ENV=production` and `TRUST_PROXY=1`. The Express server itself listens over HTTP. Sessions use Express's in-memory development store for this phase, so restarting signs users out and multiple instances do not share sessions.
 
-## Temporary planner storage
+## Planner storage
 
-Accounts are stored on the server. Phase 3 creates a dated plan with 1–104 weeks, 1–20 goals, and customizable arcs. Express validates onboarding and returns the generated plan. Plans and theme preferences are temporarily stored in the browser under keys that include the authenticated account ID. This prevents accidental mixing between accounts in normal use. Browser storage is accessible to anyone with access to the same browser profile and origin, so it is not a security boundary. Authenticated server-side plan persistence is a later phase.
+Express generates each plan from validated onboarding settings. The plan includes an owner ID from the signed-in session, goals, arcs, dated weeks, daily tasks and hours, weekly budgets and deliverables, and activity counts. The browser requests the active plan after sign-in. Each edit sends a specific change to the server, which checks ownership and validation before saving. Refreshing or signing in on another device loads the confirmed plan.
 
-Phase 1 and Phase 2 storage keys are left intact. Onboarding can export the account’s previous Phase 2 data when it exists on this origin. Phase 3 accepts its own backup format. Keep earlier backups for use with their original version. Reset only removes the current Phase 3 plan.
+Phase 1–3 browser data stays under its existing keys. Onboarding offers a download of the most recent previous account backup on this origin. Create a new plan to use permanent storage. Export works in Settings. Import is temporarily unavailable because the edit API accepts validated operations rather than uploaded plan documents. Reset requires two clicks and deletes only the signed-in user's active server plan.
 
 ## Project conventions
 

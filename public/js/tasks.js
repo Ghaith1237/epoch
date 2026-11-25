@@ -1,5 +1,4 @@
 // Bind task editors and lists. One controller shares drag state across a view.
-import { todayDate } from "./dates.mjs";
 import { hoursOverBudget } from "./stats.js";
 import { animateCompletion, escapeHtml } from "./ui.js";
 
@@ -24,10 +23,15 @@ export function taskRows(tasks, goals) {
   }).join("");
 }
 
-export function createTaskController({ plan, week, state, save, render, notify }) {
+export function createTaskController({ week, state, save, notify }) {
   let draggedTask = null;
 
-  function bindEditor(card, tasks) {
+  function locationFor(card) {
+    if (card.dataset.day) return { date: card.dataset.day };
+    return { weekId: week.id };
+  }
+
+  function bindEditor(card) {
     const field = card.querySelector(".add input");
     // Returning false for other keys would cancel the browser's normal typing.
     field.onkeydown = (event) => {
@@ -36,11 +40,13 @@ export function createTaskController({ plan, week, state, save, render, notify }
       if (!text) return;
       event.preventDefault();
       state.selectedGoalId = card.querySelector(".add select").value;
-      tasks.push({ id: crypto.randomUUID(), text, done: false, goalId: state.selectedGoalId });
-      save();
-      const excess = hoursOverBudget(week);
-      if (excess) notify(`Over budget by ${excess}h this week`);
-      render();
+      if (field.readOnly) return;
+      field.readOnly = true;
+      save("/tasks", "POST", { ...locationFor(card), text, goalId: state.selectedGoalId }, "", (confirmedPlan) => {
+        field.value = "";
+        const excess = hoursOverBudget(confirmedPlan.weeks[week.number - 1]);
+        if (excess) notify(`Over budget by ${excess}h this week`);
+      }).finally(() => { field.readOnly = false; });
     };
   }
 
@@ -48,22 +54,17 @@ export function createTaskController({ plan, week, state, save, render, notify }
     for (const row of card.querySelectorAll(".task")) {
       const task = tasks.find((entry) => entry.id === row.dataset.id);
       row.querySelector(".cb").onclick = (event) => {
-        task.done = !task.done;
-        row.classList.toggle("done", task.done);
-        if (task.done) {
-          animateCompletion(event.currentTarget);
-          const date = todayDate();
-          plan.activity[date] = (plan.activity[date] || 0) + 1;
-          notify("Done: " + task.text);
-        }
-        save();
-        // Only refresh the same view if the user has not already navigated.
-        setTimeout(() => { if (row.isConnected) render(); }, 550);
+        const button = event.currentTarget;
+        button.disabled = true;
+        save("/tasks/" + task.id, "PATCH", { done: !task.done }, "", () => {
+          if (!task.done) {
+            animateCompletion(button);
+            notify("Done: " + task.text);
+          }
+        });
       };
       row.querySelector(".x").onclick = () => {
-        tasks.splice(tasks.indexOf(task), 1);
-        save();
-        render();
+        save("/tasks/" + task.id, "DELETE");
       };
       row.ondragstart = (event) => {
         draggedTask = { tasks, task };
@@ -88,11 +89,8 @@ export function createTaskController({ plan, week, state, save, render, notify }
       event.preventDefault();
       card.classList.remove("over");
       if (!draggedTask || draggedTask.tasks === tasks) return;
-      draggedTask.tasks.splice(draggedTask.tasks.indexOf(draggedTask.task), 1);
-      tasks.push(draggedTask.task);
+      save("/tasks/" + draggedTask.task.id, "PATCH", locationFor(card), "Moved");
       draggedTask = null;
-      save("Moved");
-      render();
     };
   }
 

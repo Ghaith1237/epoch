@@ -98,8 +98,7 @@ export function renderPlan(container, { plan, state, save, navigate, notify }) {
         field.textContent = goal.name;
         return notify("Use a unique goal name of up to 80 characters.");
       }
-      goal.name = name;
-      save("Saved");
+      save("/goal", "PATCH", { goalId: goal.id, name }, "Saved");
     };
   }
 
@@ -112,8 +111,7 @@ export function renderPlan(container, { plan, state, save, navigate, notify }) {
       toggle.setAttribute("aria-expanded", open);
     };
     card.querySelector(".af").onchange = (event) => {
-      arc.focus = event.target.value;
-      save("Saved");
+      save("/focus", "PATCH", { arcId: arc.id, focus: event.target.value }, "Saved");
     };
   }
 }
@@ -140,20 +138,20 @@ function deliverableCard(week, context, editable) {
 function bindTaskCards(container, week, days, context, editableDeliverables) {
   const tasks = createTaskController({ ...context, week });
   const deliverables = container.querySelector("[data-deliverables]");
-  if (editableDeliverables) tasks.bindEditor(deliverables, week.deliverables);
+  if (editableDeliverables) tasks.bindEditor(deliverables);
   tasks.bindList(deliverables, week.deliverables);
   for (const day of days) {
     const card = container.querySelector(`[data-day="${day.date}"]`);
-    tasks.bindEditor(card, day.tasks);
+    tasks.bindEditor(card);
     tasks.bindList(card, day.tasks);
 
     for (const input of card.querySelectorAll("[data-hours-goal]")) {
       input.onchange = () => {
-        day.hours[input.dataset.hoursGoal] = Math.max(0, input.valueAsNumber || 0);
-        const excess = hoursOverBudget(week);
-        if (excess) context.notify(`Over your ${week.hoursBudget}h week by ${excess}h`);
-        context.save();
-        context.render();
+        context.save("/hours", "PATCH", { goalId: input.dataset.hoursGoal, date: day.date, hours: Number(input.value) }, "", (confirmedPlan) => {
+          const confirmedWeek = confirmedPlan.weeks[week.number - 1];
+          const excess = hoursOverBudget(confirmedWeek);
+          if (excess) context.notify(`Over your ${confirmedWeek.hoursBudget}h week by ${excess}h`);
+        });
       };
     }
   }
@@ -185,14 +183,10 @@ export function renderWeek(container, context) {
     };
   }
   container.querySelector("#tot").onchange = (event) => {
-    week.hoursBudget = Math.max(0, event.target.valueAsNumber || 0);
-    save();
-    render();
+    save("/budget", "PATCH", { weekId: week.id, hours: Number(event.target.value) });
   };
   container.querySelector("#cp").onclick = () => {
-    week.hoursBudget = plan.weeks[index - 1].hoursBudget;
-    save("Copied from last week");
-    render();
+    save("/budget", "PATCH", { weekId: week.id, hours: plan.weeks[index - 1].hoursBudget }, "Copied from last week");
   };
   bindTaskCards(container, week, week.days, context, true);
 }
@@ -216,24 +210,13 @@ export function renderToday(container, context) {
   bindTaskCards(container, week, [day], context, false);
 }
 
-export function renderSettings(container, { plan, notify, importBackup, resetPlan }) {
+export function renderSettings(container, { plan, notify, resetPlan }) {
   container.innerHTML = `<h1 class="hero">Settings</h1>
-    <p class="mu" style="max-width:52ch">Your plan is saved in this browser. Export a backup to keep a copy or move it to another device.</p>
-    <div class="bar"><button class="btn" id="ex">Export backup</button><button class="btn g" id="im">Import backup</button><button class="btn g" id="rs">Reset plan</button></div>
-    <input type="file" id="f" accept=".json" hidden>`;
-  const input = container.querySelector("#f");
+    <p class="mu" style="max-width:52ch">Your plan is saved to your account. Export a JSON copy for your records. Backup import is temporarily unavailable.</p>
+    <div class="bar"><button class="btn" id="ex">Export backup</button><button class="btn g" id="rs">Reset plan</button></div>`;
   container.querySelector("#ex").onclick = () => {
     downloadBackup(JSON.stringify(plan, null, 2));
     notify("Backup exported");
-  };
-  container.querySelector("#im").onclick = () => input.click();
-  input.onchange = async () => {
-    try {
-      if (input.files[0]) await importBackup(input.files[0]);
-    } catch (error) {
-      notify(error.message);
-      input.value = "";
-    }
   };
   const reset = container.querySelector("#rs");
   let resetPending = false;

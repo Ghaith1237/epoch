@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 .env
 .env.*
 .DS_Store
@@ -7,5 +7,5 @@ node_modules/
 *.temp
 *~
 tmp/
-data/
+/data
 !.env.example

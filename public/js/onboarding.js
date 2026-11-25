@@ -1,4 +1,5 @@
 // The onboarding form collects plan settings and sends them to Express.
+import { createPlan } from "./api.js";
 import { addDays, displayDate, isCalendarDate, todayDate } from "./dates.mjs";
 import { downloadBackup } from "./planner.js";
 import { escapeHtml } from "./ui.js";
@@ -10,7 +11,7 @@ export function distributeWeeks(weeks, arcCount) {
   return Array.from({ length: arcCount }, (_, index) => minimum + (index < remainder ? 1 : 0));
 }
 
-export function renderOnboarding(container, { csrfToken, onPlan, legacyBackup, onImport }) {
+export function renderOnboarding(container, { onPlan, legacyBackup }) {
   container.innerHTML = `
     <section class="card onboarding">
       <h1 class="hero">Build your plan.</h1>
@@ -33,11 +34,9 @@ export function renderOnboarding(container, { csrfToken, onPlan, legacyBackup, o
         <button class="btn" type="submit">Generate plan</button>
       </form>
       <div class="bar onboarding-backup">
-        <label class="btn g" for="onboarding-backup">Import backup</label>
-        <input type="file" id="onboarding-backup" accept=".json">
         ${legacyBackup ? '<button class="btn g" type="button" data-download-legacy>Download previous plan backup</button>' : ""}
       </div>
-      ${legacyBackup ? '<p class="mu">Your previous plan is preserved separately. This version imports Phase 3 backups.</p>' : ""}
+      ${legacyBackup ? '<p class="mu">Your previous plan is preserved separately. Download a copy, then create a new server-backed plan. Backup import is temporarily unavailable.</p>' : ""}
     </section>`;
   const form = container.querySelector("form");
   const goals = form.querySelector("[data-goals]");
@@ -121,17 +120,8 @@ export function renderOnboarding(container, { csrfToken, onPlan, legacyBackup, o
   updatePreview();
 
   container.querySelector("[data-download-legacy]")?.addEventListener("click", () => {
-    downloadBackup(legacyBackup, "aura-phase-2-backup.json");
+    downloadBackup(legacyBackup, "aura-previous-plan.json");
   });
-  container.querySelector("[type=file]").onchange = async (event) => {
-    try {
-      if (event.target.files[0]) await onImport(event.target.files[0]);
-    } catch (failure) {
-      showError(failure.message);
-      event.target.value = "";
-    }
-  };
-
   form.onsubmit = async (event) => {
     event.preventDefault();
     showError("");
@@ -151,15 +141,7 @@ export function renderOnboarding(container, { csrfToken, onPlan, legacyBackup, o
       if (new Set(goalNames.map((name) => name.toLowerCase())).size !== goalNames.length) {
         throw new Error("Goal names must be different.");
       }
-      const response = await fetch("/api/plans/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
-        body: JSON.stringify(settings),
-      });
-      if (response.redirected) throw new Error("Your session expired. Sign in again to generate a plan.");
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || "Aura could not generate your plan. Please try again.");
-      onPlan(result);
+      onPlan(await createPlan(settings));
     } catch (failure) {
       showError(failure.message);
     } finally {

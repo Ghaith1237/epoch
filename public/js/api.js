@@ -1,0 +1,23 @@
+// Send planner requests to Express using the browser's same-origin session cookie.
+async function requestPlan(path, method, data) {
+  const headers = {};
+  if (method !== "GET") headers["X-CSRF-Token"] = document.body.dataset.csrfToken;
+  if (data !== undefined) headers["Content-Type"] = "application/json";
+  let response;
+  try {
+    response = await fetch("/api/plans" + path, {
+      method, headers, credentials: "same-origin", body: JSON.stringify(data),
+    });
+  } catch {
+    throw new Error("Connection lost. Reload to check your saved plan.");
+  }
+  const result = await response.json().catch(() => { throw new Error("Unexpected server response. Please reload."); });
+  if (!response.ok) throw new Error(result.error || "The request failed. Please reload.");
+  return result;
+}
+
+// Responses contain confirmed server data. A missing active plan is JSON null.
+export const getActivePlan = () => requestPlan("/active", "GET");
+export const createPlan = (settings) => requestPlan("", "POST", settings);
+export const changePlan = (id, path, method, data) =>
+  requestPlan("/" + encodeURIComponent(id) + path, method, data);
