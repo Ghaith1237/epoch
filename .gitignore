@@ -7,3 +7,5 @@ node_modules/
 *.temp
 *~
 tmp/
+data/
+!.env.example

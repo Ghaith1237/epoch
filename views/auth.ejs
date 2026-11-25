@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <%- include("head", { title: page === "register" ? "Create account · Aura Planner" : "Log in · Aura Planner" }) %>
+  </head>
+  <body>
+    <canvas id="arena" aria-hidden="true"></canvas>
+    <main class="auth-page">
+      <section class="card auth-card">
+        <a class="logo" href="/" aria-label="Aura Planner home">aura</a>
+        <% const registering = page === "register"; %>
+        <h1 class="hero"><%= registering ? "Create account" : "Log in" %></h1>
+        <% if (error) { %>
+          <p class="auth-error" role="alert"><%= error %></p>
+        <% } %>
+        <form class="auth-form" action="/<%= page %>" method="post">
+          <input type="hidden" name="csrfToken" value="<%= csrfToken %>">
+          <% if (registering) { %>
+            <label for="name">Name</label>
+            <input id="name" name="name" value="<%= name %>" autocomplete="name" required>
+          <% } %>
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" value="<%= email %>" autocomplete="username" required>
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password"
+            autocomplete="<%= registering ? 'new-password' : 'current-password' %>" required>
+          <% if (registering) { %>
+            <label for="confirmPassword">Confirm password</label>
+            <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" required>
+          <% } %>
+          <button class="btn" type="submit"><%= registering ? "Create account" : "Log in" %></button>
+        </form>
+        <% if (registering) { %>
+          <p class="mu">Already have an account? <a href="/login">Log in</a></p>
+        <% } else { %>
+          <p class="mu">New to Aura? <a href="/register">Create an account</a></p>
+        <% } %>
+      </section>
+    </main>
+    <script type="module" src="/public/js/landing.js"></script>
+  </body>
+</html>

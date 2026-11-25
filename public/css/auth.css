@@ -1,0 +1,79 @@
+/* Public landing and authentication panels */
+.auth-page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.auth-card {
+  width: min(100%, 460px);
+  padding: clamp(22px, 5vw, 40px);
+}
+
+.auth-card .hero {
+  margin: 18px 0 10px;
+}
+
+.auth-card a {
+  color: inherit;
+}
+
+.auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.auth-actions .btn,
+.auth-card .logo {
+  text-decoration: none;
+}
+
+.auth-actions .btn {
+  color: var(--bg);
+}
+
+.auth-actions .btn.g {
+  color: var(--ink);
+}
+
+/* Form fields and validation feedback */
+.auth-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.auth-form input:not([type="hidden"]) {
+  margin-bottom: 8px;
+}
+
+.auth-form .btn {
+  justify-self: start;
+  margin-top: 8px;
+}
+
+.auth-error {
+  color: var(--hot);
+}
+
+/* Sign-out control stays available during initial plan setup. */
+.sign-out {
+  position: fixed;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: max(14px, env(safe-area-inset-left));
+  z-index: 7;
+}
+
+.sign-out .btn {
+  background: var(--sf);
+  backdrop-filter: blur(14px);
+}
+
+@media (max-width: 640px) {
+  .auth-card .logo {
+    display: inline-flex;
+  }
+}

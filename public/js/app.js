@@ -1,10 +1,14 @@
 import { createOffice } from "./office.js";
 
+// Keep plans and theme preferences separate for each signed-in account.
+const accountId = document.body.dataset.userId;
+const themeStorageKey = `aura-theme:${accountId}`;
+
 try {
-  const th = localStorage.getItem("aura-theme");
+  const th = localStorage.getItem(themeStorageKey);
   if (th) document.documentElement.dataset.theme = th;
 } catch (_) {}
-const KEY = "aura-planner-v1",
+const KEY = `aura-planner-v1:${accountId}`,
   uid = () => Math.random().toString(36).slice(2, 9),
   $ = (id) => document.getElementById(id);
 let S = null,
@@ -181,7 +185,7 @@ function burst(el) {
   }
 }
 const rowHTML = (t) =>
-  `<div class="task ${t.done ? "done" : ""}" draggable="true" data-id="${t.id}"><button class="cb" aria-label="Toggle"><svg viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3"/></svg></button><span class="tt">${esc(t.text)}</span>${t.g || t.h ? `<span class="ch" style="--c:${gcol(t.g)}">${t.h ? t.h + "h" : ""}</span>` : ""}<button class="x" aria-label="Delete">✕</button></div>`;
+  `<div class="task ${t.done ? "done" : ""}" draggable="true" data-id="${esc(t.id)}"><button class="cb" aria-label="Toggle"><svg viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3"/></svg></button><span class="tt">${esc(t.text)}</span>${t.g || t.h ? `<span class="ch" style="--c:${gcol(t.g)}">${t.h ? esc(t.h) + "h" : ""}</span>` : ""}<button class="x" aria-label="Delete">✕</button></div>`;
 const taskList = (l) => l.map(rowHTML).join("");
 function bindList(box, list) {
   box.querySelectorAll(".task").forEach((row) => {
@@ -261,7 +265,7 @@ const gPct = (i) => {
   );
 };
 const adder = (k, hrs) =>
-  `<div class="add"><input data-k="${k}" placeholder="Add task"><div class="ar"><select aria-label="Goal"><option value="">No goal</option>${S.goals.map((g) => `<option value="${g.id}" ${g.id == lastG ? "selected" : ""}>${esc(g.title)}</option>`).join("")}</select>${hrs ? '<input class="hh" type="number" min="0" step=".5" placeholder="hrs" aria-label="Hours">' : ""}</div></div>`;
+  `<div class="add"><input data-k="${k}" placeholder="Add task"><div class="ar"><select aria-label="Goal"><option value="">No goal</option>${S.goals.map((g) => `<option value="${esc(g.id)}" ${g.id == lastG ? "selected" : ""}>${esc(g.title)}</option>`).join("")}</select>${hrs ? '<input class="hh" type="number" min="0" step=".5" placeholder="hrs" aria-label="Hours">' : ""}</div></div>`;
 function addTo(inp, list) {
   const box = inp.closest(".add"),
     go = () => {
@@ -290,7 +294,7 @@ function addTo(inp, list) {
 const hrsHTML = (wk, k) => {
   const h = (wk.hrs || {})[k] || {},
     tot = Object.values(h).reduce((s, v) => s + (v[0] || 0), 0);
-  return `<div class="hs">${S.goals.map((g, i) => `<div class="hr" style="--c:${GC[i % 4]}" title="${esc(g.title)}"><span class="ch"></span><input data-h="${k}|${g.id}" type="number" min="0" step=".5" value="${(h[g.id] || [])[0] || ""}" placeholder="0" aria-label="${esc(g.title)} hours"></div>`).join("")}<div class="mu">${+tot.toFixed(1)}h this day</div></div>`;
+  return `<div class="hs">${S.goals.map((g, i) => `<div class="hr" style="--c:${GC[i % 4]}" title="${esc(g.title)}"><span class="ch"></span><input data-h="${k}|${esc(g.id)}" type="number" min="0" step=".5" value="${esc((h[g.id] || [])[0] || "")}" placeholder="0" aria-label="${esc(g.title)} hours"></div>`).join("")}<div class="mu">${+tot.toFixed(1)}h this day</div></div>`;
 };
 function bindHrs(el, wk) {
   el.querySelectorAll("[data-h]").forEach(
@@ -315,9 +319,9 @@ function budgetHTML(wk) {
   const msg = !b.total
     ? "Set your weekly hours to see if your days add up."
     : ov
-      ? `<span class="warn">Your days add up to ${pl}h, over your ${b.total}h by ${ov}h. Trim a day.</span>`
-      : `<span class="okk">${pl}h planned of ${b.total}h · ${+(b.total - pl).toFixed(1)}h free</span>`;
-  return `<div class="card"><div class="bar"><b class="dn">Hours this week</b><input id="tot" type="number" min="0" step=".5" value="${b.total || ""}" placeholder="Weekly hours" style="width:130px"><button class="btn g" id="cp">Copy last week</button></div><p class="mu" style="margin:0">${msg}</p><div class="split ${ov ? "over" : ""}">${S.goals.map((g, i) => `<i style="--c:${GC[i % 4]}" data-w="${(planned(wk, g.id) / Math.max(b.total, pl, 1)) * 100}"></i>`).join("")}</div>${S.goals.map((g, i) => `<div class="br" style="grid-template-columns:1fr auto"><span class="ch" style="--c:${GC[i % 4]}">${esc(g.title)}</span><b>${+planned(wk, g.id).toFixed(1)}h</b></div>`).join("")}</div>`;
+      ? `<span class="warn">Your days add up to ${pl}h, over your ${esc(b.total)}h by ${ov}h. Trim a day.</span>`
+      : `<span class="okk">${pl}h planned of ${esc(b.total)}h · ${+(b.total - pl).toFixed(1)}h free</span>`;
+  return `<div class="card"><div class="bar"><b class="dn">Hours this week</b><input id="tot" type="number" min="0" step=".5" value="${esc(b.total || "")}" placeholder="Weekly hours" style="width:130px"><button class="btn g" id="cp">Copy last week</button></div><p class="mu" style="margin:0">${msg}</p><div class="split ${ov ? "over" : ""}">${S.goals.map((g, i) => `<i style="--c:${GC[i % 4]}" data-w="${(planned(wk, g.id) / Math.max(b.total, pl, 1)) * 100}"></i>`).join("")}</div>${S.goals.map((g, i) => `<div class="br" style="grid-template-columns:1fr auto"><span class="ch" style="--c:${GC[i % 4]}">${esc(g.title)}</span><b>${+planned(wk, g.id).toFixed(1)}h</b></div>`).join("")}</div>`;
 }
 function vStats(el) {
   const d = new Date();
@@ -435,7 +439,7 @@ function pills() {
       ? {
           c: GC[top.i % 4],
           t: "WORKING",
-          m: `${esc(top.g.title)} · ${top.v}h today`,
+          m: `${esc(top.g.title)} · ${esc(top.v)}h today`,
         }
       : { c: "var(--mu)", t: "IDLE", m: "No hours planned today" },
     done
@@ -499,7 +503,7 @@ function themeInit() {
         : "light";
     document.documentElement.dataset.theme = n;
     try {
-      localStorage.setItem("aura-theme", n);
+      localStorage.setItem(themeStorageKey, n);
     } catch (_) {}
     ic();
     office.refresh();
@@ -618,7 +622,7 @@ function vPlan(el) {
           .join("")}</div></div></div></div>`,
     )
     .join("");
-  el.innerHTML = `<h1 class="hero">${raw < 0 ? "Starts " + S.startDate + "." : `Month ${c.a * 6 + c.s + 1} of 24, week ${c.w + 1}.`}</h1><p class="mu">${esc(a0.title)}${a0.focus ? " · " + esc(a0.focus) : ""}</p>
+  el.innerHTML = `<h1 class="hero">${raw < 0 ? "Starts " + esc(S.startDate) + "." : `Month ${c.a * 6 + c.s + 1} of 24, week ${c.w + 1}.`}</h1><p class="mu">${esc(a0.title)}${a0.focus ? " · " + esc(a0.focus) : ""}</p>
   <div class="run">${runway}</div><p class="mu">Each bar is a week. Taller means more done. Tap one to open it.</p>
   <h2>Goals</h2><p class="mu">Progress counts the tasks you tag with each goal.</p>${S.goals.map((g, i) => `<div class="goal"><span class="gn" contenteditable data-g="${i}" style="border-left:3px solid ${GC[i % 4]};padding-left:10px">${esc(g.title)}</span><div class="trk"><i style="background:${GC[i % 4]}" data-w="${gPct(i)}"></i></div><b>${gPct(i)}%</b></div>`).join("")}
   <h2>Arcs</h2>${arcs}`;
@@ -690,7 +694,7 @@ function vWeek(el) {
     wk.days[k] = wk.days[k] || [];
     return { k, dt, l: wk.days[k] };
   });
-  el.innerHTML = `<h1 class="hero">${esc(sub.title)}, ${wk.title.toLowerCase()}.</h1><p class="mu">${f(days[0].dt)} to ${f(days[6].dt)} · ${pct(weekItems(wk))}% done · drag tasks between days</p>
+  el.innerHTML = `<h1 class="hero">${esc(sub.title)}, ${esc(wk.title.toLowerCase())}.</h1><p class="mu">${f(days[0].dt)} to ${f(days[6].dt)} · ${pct(weekItems(wk))}% done · drag tasks between days</p>
   <div class="bar"><button class="btn g" id="pv">Previous</button><button class="btn g" id="nw">This week</button><button class="btn g" id="nx">Next</button></div>
   ${budgetHTML(wk)}<div class="day" style="min-height:0;margin-bottom:10px"><div class="dn">Weekly deliverables</div>${adder("dv", false)}<div class="dl" id="dv">${taskList(wk.deliverables)}</div></div>
   <p class="mu">Set hours per goal on each day, in this order: ${S.goals.map((g, i) => `<span class="ch" style="--c:${GC[i % 4]};display:inline-flex;margin-right:10px">${esc(g.title)}</span>`).join("")}</p><div class="days">${days.map((d) => `<div class="day ${d.k == today() ? "today" : ""}"><div><div class="dn">${nm(d.dt)}</div><div class="mu">${f(d.dt)}</div></div>${hrsHTML(wk, d.k)}${adder(d.k, false)}<div class="dl" data-k="${d.k}">${taskList(d.l)}</div></div>`).join("")}</div>`;

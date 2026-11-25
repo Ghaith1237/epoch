@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <%- include("head", { title: "Aura Planner" }) %>
+  </head>
+  <body data-user-id="<%= userId %>">
+    <canvas id="arena"></canvas>
+    <header id="top"></header>
+    <main id="main"></main>
+    <div id="tip"></div>
+    <div id="toast"></div>
+    <div id="pills"></div>
+    <form class="sign-out" action="/logout" method="post">
+      <input type="hidden" name="csrfToken" value="<%= csrfToken %>">
+      <button class="btn g" type="submit">Log out</button>
+    </form>
+    <script type="module" src="/public/js/app.js"></script>
+  </body>
+</html>
