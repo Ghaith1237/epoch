@@ -1,0 +1,125 @@
+// Validate specific changes against records inside one already authorized plan.
+const { randomUUID } = require("node:crypto");
+const { todayDate } = require("../public/js/dates.mjs");
+
+// Request validation
+function reject(message, status = 400) {
+  throw Object.assign(new Error(message), { publicStatus: status });
+}
+
+function fields(body, allowed) {
+  if (!body || typeof body !== "object" || Array.isArray(body) || !Object.keys(body).length ||
+      Object.keys(body).some((key) => !allowed.includes(key))) reject("Unexpected or missing fields.");
+}
+
+function validText(value, maximum) {
+  if (typeof value !== "string" || !value.trim() || value.trim().length > maximum)
+    reject("Enter text between 1 and " + maximum + " characters.");
+  return value.trim();
+}
+
+function hours(value, maximum) {
+  if (!Number.isFinite(value) || value < 0 || value > maximum)
+    reject("Hours must be a number between 0 and " + maximum + ".");
+  return value;
+}
+
+function findRecord(records, id) {
+  const record = records.find((entry) => entry.id === id);
+  if (!record) reject("Record not found.", 404);
+  return record;
+}
+
+function findDay(plan, date) {
+  for (const week of plan.weeks) {
+    const day = week.days.find((entry) => entry.date === date);
+    if (day) return day;
+  }
+  reject("Choose a day in this plan.");
+}
+
+// Task and deliverable placement
+function targetList(plan, body) {
+  if (Object.hasOwn(body, "date") === Object.hasOwn(body, "weekId"))
+    reject("Specify one day or deliverable week.");
+  if (Object.hasOwn(body, "date")) return findDay(plan, body.date).tasks;
+  return findRecord(plan.weeks, body.weekId).deliverables;
+}
+
+function findTaskList(plan, id) {
+  for (const week of plan.weeks) {
+    const lists = [week.deliverables, ...week.days.map((day) => day.tasks)];
+    for (const list of lists) {
+      if (list.some((task) => task.id === id)) return list;
+    }
+  }
+  reject("Task not found.", 404);
+}
+
+function checkedGoal(plan, goalId) {
+  if (goalId !== "") findRecord(plan.goals, goalId);
+  return goalId;
+}
+
+function addTask(plan, body) {
+  fields(body, ["date", "weekId", "text", "goalId"]);
+  const goalId = checkedGoal(plan, body.goalId === undefined ? "" : body.goalId);
+  targetList(plan, body).push({ id: randomUUID(), text: validText(body.text, 500), goalId, done: false });
+}
+
+function changeTask(plan, id, body) {
+  fields(body, ["date", "weekId", "text", "goalId", "done"]);
+  const list = findTaskList(plan, id);
+  const task = findRecord(list, id);
+  if ("goalId" in body) task.goalId = checkedGoal(plan, body.goalId);
+  if ("text" in body) task.text = validText(body.text, 500);
+  if ("done" in body) {
+    if (typeof body.done !== "boolean") reject("Completion must be true or false.");
+    if (body.done && !task.done) {
+      const date = todayDate();
+      plan.activity[date] = (plan.activity[date] || 0) + 1;
+    }
+    task.done = body.done;
+  }
+  if ("date" in body || "weekId" in body) {
+    const target = targetList(plan, body);
+    if (target !== list) target.push(...list.splice(list.indexOf(task), 1));
+  }
+}
+
+function deleteTask(plan, id) {
+  const list = findTaskList(plan, id);
+  list.splice(list.findIndex((task) => task.id === id), 1);
+}
+
+// Hours, budget and editable Plan fields
+function updateHours(plan, body) {
+  fields(body, ["goalId", "date", "hours"]);
+  findRecord(plan.goals, body.goalId);
+  const day = findDay(plan, body.date);
+  day.hours[body.goalId] = hours(body.hours, 24);
+  if (Object.values(day.hours).reduce((sum, value) => sum + value, 0) > 24)
+    reject("Total recorded hours in a day cannot exceed 24.");
+}
+
+function updateBudget(plan, body) {
+  fields(body, ["weekId", "hours"]);
+  findRecord(plan.weeks, body.weekId).hoursBudget = hours(body.hours, 168);
+}
+
+function renameGoal(plan, body) {
+  fields(body, ["goalId", "name"]);
+  const goal = findRecord(plan.goals, body.goalId);
+  const name = validText(body.name, 80);
+  if (plan.goals.some((entry) => entry !== goal && entry.name.toLowerCase() === name.toLowerCase()))
+    reject("Goal names must be different.");
+  goal.name = name;
+}
+
+function updateFocus(plan, body) {
+  fields(body, ["arcId", "focus"]);
+  if (typeof body.focus !== "string" || body.focus.length > 1000) reject("Use up to 1000 characters.");
+  findRecord(plan.arcs, body.arcId).focus = body.focus;
+}
+
+module.exports = { reject, fields, addTask, changeTask, deleteTask, updateHours, updateBudget, renameGoal, updateFocus };

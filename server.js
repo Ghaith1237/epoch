@@ -4,8 +4,9 @@ require("dotenv").config({ path: path.join(__dirname, ".env") });
 
 const express = require("express");
 const session = require("express-session");
-const { createAuthRouter, requireLogin, verifyCsrf } = require("./auth");
-const { generatePlan, validateOnboarding } = require("./utils/plan");
+const { createAuthRouter } = require("./auth");
+const planRoutes = require("./routes/plans");
+const { initializePlans } = require("./utils/plans");
 const { initializeUsers } = require("./utils/users");
 
 const app = express();
@@ -19,6 +20,7 @@ if (!sessionSecret || sessionSecret === "replace-with-a-random-secret") {
 }
 if (production && process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
 initializeUsers();
+initializePlans();
 
 // Views, public assets and sessions
 app.disable("x-powered-by");
@@ -54,15 +56,7 @@ app.use(session({
 app.get("/", (request, response) => response.render("landing"));
 app.use(createAuthRouter(cookieName, cookieOptions));
 
-// Generate an initial plan from validated settings without writing it to disk.
-app.post("/api/plans/generate", requireLogin, verifyCsrf,
-  express.json({ limit: "64kb" }), (request, response) => {
-    const error = validateOnboarding(request.body);
-    response.set("Cache-Control", "no-store");
-    if (error) return response.status(400).json({ error });
-    response.status(201).json(generatePlan(request.body, request.session.userId));
-  },
-);
+app.use("/api/plans", planRoutes);
 app.use((error, request, response, next) => {
   if (response.headersSent) return next(error);
   if (error.status >= 400 && error.status < 500) {

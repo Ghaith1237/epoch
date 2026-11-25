@@ -36,6 +36,7 @@ function verifyCsrf(request, response, next) {
   const received = Buffer.from(textField(request.get("X-CSRF-Token") || request.body?.csrfToken));
   if (!expected.length || expected.length !== received.length ||
       !timingSafeEqual(expected, received)) {
+    if (request.originalUrl.startsWith("/api/")) return response.status(403).json({ error: "Reload the page and try again." });
     return response.status(403).send("This form has expired. Go back and reload it before trying again.");
   }
   next();
@@ -44,10 +45,10 @@ function verifyCsrf(request, response, next) {
 // Account lookup also invalidates dashboard access if the stored account is gone.
 function requireLogin(request, response, next) {
   const userId = request.session.userId;
-  if (!userId || !readUsers().some((user) => user.id === userId)) {
-    return response.redirect("/login");
-  }
-  next();
+  if (userId && readUsers().some((user) => user.id === userId)) return next();
+  if (request.originalUrl.startsWith("/api/"))
+    return response.status(401).json({ error: "Your session expired. Sign in again." });
+  return response.redirect("/login");
 }
 
 function renderAuthForm(request, response, page, values = {}) {
