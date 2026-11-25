@@ -281,7 +281,9 @@ function addTo(inp, list) {
         toast(`Over budget by ${over(CW)}h this week`);
       render();
     };
-  inp.onkeydown = (e) => e.key == "Enter" && go();
+  inp.onkeydown = (e) => {
+    if (e.key === "Enter") go();
+  };
   const h = box.querySelector(".hh");
   if (h) h.onkeydown = inp.onkeydown;
 }
