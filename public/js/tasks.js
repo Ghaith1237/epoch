@@ -8,6 +8,7 @@ function goalOptions(goals, selectedGoalId) {
   return '<option value="">No goal</option>' + options.join("");
 }
 
+// Use the same task entry controls for daily tasks and weekly deliverables.
 export function taskEditor(goals, selectedGoalId) {
   return `<div class="add">
     <input placeholder="Add task" aria-label="Add task">
@@ -15,6 +16,7 @@ export function taskEditor(goals, selectedGoalId) {
   </div>`;
 }
 
+// Escape user text in both display labels and attributes, and link each row by its stable ID.
 export function taskRows(tasks, goals) {
   return tasks.map((task) => {
     const goal = goals.find((entry) => entry.id === task.goalId);
@@ -27,14 +29,17 @@ export function taskRows(tasks, goals) {
   }).join("");
 }
 
+// Bind a group of task lists together so one drag can move a task across cards.
 export function createTaskController({ plan, week, state, save, notify }) {
   let draggedTask = null;
 
+  // Daily lists have a date. Weekly deliverables use the selected week's ID.
   function locationFor(card) {
     if (card.dataset.day) return { date: card.dataset.day };
     return { weekId: week.id };
   }
 
+  // Send one create request per Enter press. Leave normal typing and IME composition alone.
   function bindEditor(card) {
     const field = card.querySelector(".add input");
     if (week.completed) {
@@ -51,6 +56,7 @@ export function createTaskController({ plan, week, state, save, notify }) {
       event.preventDefault();
       state.selectedGoalId = card.querySelector(".add select").value;
       if (field.readOnly) return;
+      // Keep the draft visible while saving and clear it only on success.
       field.readOnly = true;
       save("/tasks", "POST", { ...locationFor(card), text, goalId: state.selectedGoalId }, "", (confirmedPlan) => {
         field.value = "";
@@ -60,6 +66,7 @@ export function createTaskController({ plan, week, state, save, notify }) {
     };
   }
 
+  // A finished week keeps its visible items while task controls are disabled.
   function bindList(card, tasks) {
     if (week.completed) {
       for (const row of card.querySelectorAll(".task")) {
@@ -103,6 +110,7 @@ export function createTaskController({ plan, week, state, save, notify }) {
     card.ondragleave = (event) => {
       if (!card.contains(event.relatedTarget)) card.classList.remove("over");
     };
+    // Send a location patch so a move retains the stored task and its completion.
     card.ondrop = (event) => {
       event.preventDefault();
       card.classList.remove("over");

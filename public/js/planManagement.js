@@ -6,6 +6,7 @@ function nameField(label, name) {
   return `<label>${label}<input name="name" value="${escapeHtml(name)}" maxlength="80" required></label>`;
 }
 
+// Keep each form tied to one API operation so unrelated plan fields cannot be overwritten.
 export function mountPlanEditor(container, plan, save) {
   const editor = document.createElement("details");
   editor.className = "card plan-editor";
@@ -25,6 +26,7 @@ export function mountPlanEditor(container, plan, save) {
     <div class="bar"><button class="btn g" data-archive>Finish and archive plan</button>
     <button class="btn danger-button" data-delete-plan>Delete Plan</button></div>`;
   container.querySelector("h1").after(editor);
+  // Disable repeat submission until the shared save flow redraws the view.
   function bind(type, handler) {
     const form = editor.querySelector(`[data-edit="${type}"]`);
     form.onsubmit = (event) => {
@@ -40,12 +42,14 @@ export function mountPlanEditor(container, plan, save) {
     inputs.record.onchange = () => { inputs.name.value = records[inputs.record.selectedIndex].name; };
     bind(type, () => save("/" + type, "PATCH", { [type + "Id"]: inputs.record.value, name: inputs.name.value }, "Name saved"));
   }
+  // A missing arc name tells the server to extend the final arc.
   bind("extend", (inputs) => {
     const body = { weeks: inputs.weeks.valueAsNumber };
     if (inputs.arc.value.trim()) body.newArcName = inputs.arc.value.trim();
     save("/extend", "POST", body, "Plan extended");
   });
   if (choices.length) bind("transfer", (inputs) => save("/transfer", "PATCH", choices[inputs.choice.value], "Arc durations updated"));
+  // Archive preserves the record in History. Permanent deletion has its own confirmation.
   editor.querySelector("[data-archive]").onclick = (event) => {
     if (!confirm("Move this plan to History? Your data and progress will be preserved read-only. You can create a new active plan afterward.")) return;
     event.currentTarget.disabled = true;

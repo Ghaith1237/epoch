@@ -2,11 +2,13 @@
 import { differenceInDays, todayDate } from "./dates.mjs";
 import { getPlan } from "./api.js";
 
+// A plan's weeks are contiguous. Whole seven-day offsets map to their array index.
 export function weekIndexForDate(plan, date = todayDate()) {
   const index = Math.floor(differenceInDays(plan.startDate, date) / 7);
   return index >= 0 && index < plan.weeks.length ? index : -1;
 }
 
+// Find the same daily record for the Dashboard, office and status pills.
 export function getToday(plan) {
   const week = plan.weeks[weekIndexForDate(plan)];
   const day = week?.days.find((entry) => entry.date === todayDate());
@@ -14,6 +16,7 @@ export function getToday(plan) {
 }
 
 export function downloadBackup(data, filename = "aura-planner-backup.json") {
+  // Turn the text into a temporary browser download URL and release it afterward.
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([data], { type: "application/json" }));
   link.download = filename;

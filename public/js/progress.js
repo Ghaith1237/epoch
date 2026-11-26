@@ -11,6 +11,7 @@ export function percentage(count, total) {
 // A goal can earn its own week before the overall week is finished.
 export function goalHasCredit(week, goalId, today) {
   if (week.startDate > today) return false;
+  // A week without work for this goal earns no goal credit, even if the week is finished.
   const assigned = weekItems(week).filter((item) => item.goalId === goalId);
   return assigned.length > 0 && assigned.every((item) => item.done);
 }

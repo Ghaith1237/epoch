@@ -29,6 +29,7 @@ export function renderPlan(container, { plan, state, save, navigate, notify, dem
   const finished = finishedWeekCount(plan.weeks);
   const planCredits = plan.weeks.map((week) => demoModeEnabled || week.completed);
   const planProgress = demoModeEnabled ? 100 : percentage(finished, plan.weeks.length);
+  // Each goal divides credited weeks by the entire plan, independent of Finish Week.
   const goalRows = plan.goals.map((goal) => {
     const credits = plan.weeks.map((week) => demoModeEnabled || goalHasCredit(week, goal.id, today));
     const progress = percentage(credits.filter(Boolean).length, plan.weeks.length);
@@ -39,6 +40,7 @@ export function renderPlan(container, { plan, state, save, navigate, notify, dem
     </div>`;
   });
 
+  // Arc progress divides finished weeks only by the weeks in that arc.
   const arcCards = [];
   for (const arc of plan.arcs) {
     const weeks = plan.weeks.filter((week) => week.arcId === arc.id);
@@ -82,6 +84,7 @@ export function renderPlan(container, { plan, state, save, navigate, notify, dem
     };
   }
 
+  // Archives keep navigation but disable editors. The server also enforces read-only access.
   if (plan.status === "active") mountPlanEditor(container, plan, save);
   else {
     for (const field of container.querySelectorAll("[contenteditable]")) field.contentEditable = "false";
@@ -119,13 +122,16 @@ export function renderPlan(container, { plan, state, save, navigate, notify, dem
 // Week and Dashboard share the same task cards and hour inputs.
 function dailyCard(day, context, title, subtitle = "") {
   const { plan, state } = context;
-  return `<div class="day ${day.date === (plan.status === "archived" ? referenceDate(plan) : todayDate()) ? "today" : ""}" data-day="${day.date}">
+  const highlightedDate = plan.status === "archived" ? referenceDate(plan) : todayDate();
+  const currentDayClass = day.date === highlightedDate ? "today" : "";
+  return `<div class="day ${currentDayClass}" data-day="${day.date}">
     <div><div class="dn">${title}</div>${subtitle ? `<div class="mu">${subtitle}</div>` : ""}</div>
     ${renderDayHours(day, plan.goals)}${taskEditor(plan.goals, state.selectedGoalId)}
     <div class="dl">${taskRows(day.tasks, plan.goals)}</div>
   </div>`;
 }
 
+// Deliverables belong to the week instead of a particular date.
 function deliverableCard(week, context) {
   const { plan, state } = context;
   return `<div class="day" data-deliverables style="min-height:0;margin-bottom:10px">
@@ -134,6 +140,7 @@ function deliverableCard(week, context) {
   </div>`;
 }
 
+// Connect shared task controls and per-goal hours to targeted, confirmed saves.
 export function bindTaskCards(container, week, days, context) {
   const tasks = createTaskController({ ...context, week });
   const deliverables = container.querySelector("[data-deliverables]");
@@ -158,6 +165,7 @@ export function bindTaskCards(container, week, days, context) {
   }
 }
 
+// Render the selected week's schedule and the current Finish or Reopen action.
 export function renderWeek(container, context) {
   const { plan, state, save, render } = context;
   const index = state.weekIndex;
@@ -167,6 +175,7 @@ export function renderWeek(container, context) {
   const cards = week.days.map((day) => dailyCard(day, context,
     displayDate(day.date, { weekday: "short" }), displayDate(day.date, monthDay)));
   const daily = week.days.flatMap((day) => day.tasks);
+  // Share the server's eligibility logic so the disabled button can explain why.
   const reason = finishBlockReason(week);
   const action = week.completed ? "reopen" : "finish";
   container.innerHTML = `
@@ -183,6 +192,7 @@ export function renderWeek(container, context) {
     ${renderWeekBudget(week, plan.goals, index === 0)}
     ${deliverableCard(week, context)}
     <div class="days">${cards.join("")}</div>`;
+  // The completion flag comes from the response. The icon only celebrates a confirmed save.
   const completionButton = container.querySelector("#week-completion");
   completionButton.onclick = () => {
     completionButton.disabled = true;
@@ -222,6 +232,7 @@ export function renderStatus(container, plan) {
     return changed;
   }
 
+  // Use the largest hour entry for the office status, apart from the task and budget messages.
   let activeGoal;
   let mostHours = 0;
   for (const goal of plan.goals) {

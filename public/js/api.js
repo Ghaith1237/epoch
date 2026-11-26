@@ -1,5 +1,7 @@
 // Send planner requests to Express using the browser's same-origin session cookie.
+// GET reads state. POST creates or runs an action, PATCH updates, and DELETE removes.
 async function request(path, method, data) {
+  // The session cookie establishes identity. Write requests also send the page's CSRF token.
   const headers = {};
   if (method !== "GET") headers["X-CSRF-Token"] = document.body.dataset.csrfToken;
   if (data !== undefined) headers["Content-Type"] = "application/json";
@@ -11,7 +13,13 @@ async function request(path, method, data) {
   } catch {
     throw new Error("Connection lost. Reload to check your saved changes.");
   }
-  const result = await response.json().catch(() => { throw new Error("Unexpected server response. Please reload."); });
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("Unexpected server response. Please reload.");
+  }
+  // A 401 uses the server's session-expired message. Callers update state after a success.
   if (!response.ok) throw new Error(result.error || "The request failed. Please reload.");
   return result;
 }
@@ -26,6 +34,7 @@ export const changePlan = (id, path, method, data) =>
 
 // History reads use the same private session as the active planner.
 export const getHistory = () => requestPlan("/history", "GET");
+// A full plan read, including export, still goes through the server ownership check.
 export const getPlan = (id) => requestPlan("/" + encodeURIComponent(id), "GET");
 export const getLeaderboard = () => request("/leaderboard", "GET");
 

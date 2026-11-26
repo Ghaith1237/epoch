@@ -30,6 +30,7 @@ function bindAccountForm(form, path, method, saveMessage, onSaved, confirm = nul
   const status = form.querySelector("[role=status]");
   form.onsubmit = async (event) => {
     event.preventDefault();
+    // Read only the fields in this form. Account identity comes from the session.
     const values = Object.fromEntries(new FormData(form));
     button.disabled = true;
     status.textContent = "";
@@ -40,6 +41,7 @@ function bindAccountForm(form, path, method, saveMessage, onSaved, confirm = nul
       }
       const account = await changeAccount(path, method, values);
       for (const field of form.querySelectorAll('input[type="password"]')) field.value = "";
+      // Password changes and account deletion end the session before the redirect.
       if (account.redirect) {
         window.location.assign(account.redirect);
         return;
@@ -62,6 +64,7 @@ export async function renderSettings(container, {
   const status = '<p role="status" class="settings-status"></p>';
   container.innerHTML = '<h1 class="hero">Settings</h1><p role="status">Loading account settings…</p>';
   try {
+    // Load the current private settings so a refreshed page shows the saved choices.
     const account = await getAccount();
     if (!container.isConnected) return;
     container.innerHTML = '<h1 class="hero">Settings</h1>' +

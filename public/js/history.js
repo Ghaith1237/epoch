@@ -6,6 +6,7 @@ import { percentage } from "./progress.js";
 import { confirmDeletion, escapeHtml } from "./ui.js";
 import { exportPlanData } from "./planner.js";
 
+// Pull lightweight summaries first. The full owned document is fetched when selected.
 export async function renderHistory(container, openPlan, returnHome, homeLabel, notify) {
   container.innerHTML = '<h1 class="hero">History</h1><button class="btn g" data-back></button><p role="status">Loading history…</p><div data-list></div>';
   const back = container.querySelector("[data-back]");
@@ -15,6 +16,7 @@ export async function renderHistory(container, openPlan, returnHome, homeLabel, 
   const emptyMessage = "No previous plans yet. Finished plans will appear here.";
   try {
     const plans = await getHistory();
+    // The user may have switched tabs while the request was in flight.
     if (!container.isConnected) return;
     status.textContent = plans.length ? "" : emptyMessage;
     container.querySelector("[data-list]").innerHTML = plans.map((plan) => `<section class="card">
@@ -37,6 +39,7 @@ export async function renderHistory(container, openPlan, returnHome, homeLabel, 
         try { await exportPlanData(plan.id); }
         catch (error) { notify(error.message); }
       };
+      // Remove the row only after the server confirms the targeted archive deletion.
       const deleteButton = card.querySelector("[data-delete]");
       deleteButton.onclick = async () => {
         const confirmed = await confirmDeletion('Delete "' + plan.name + '"?',

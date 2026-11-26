@@ -1,6 +1,7 @@
 // Show the shared rankings and explain how to participate.
 import { getAccount, getLeaderboard } from "./api.js";
 
+// Load shared results and the caller's own consent preference for the eligibility hint.
 export async function renderLeaderboard(container, openSettings, returnToPlanner) {
   container.innerHTML = '<h1 class="hero">Leaderboard</h1>' +
     '<section class="card leaderboard-card"><p>Consistency is the share of elapsed weeks you finished. A week counts after its scheduled end.</p>' +
@@ -17,6 +18,7 @@ export async function renderLeaderboard(container, openSettings, returnToPlanner
     if (!container.isConnected) return;
     status.textContent = "";
     if (!entries.length) status.textContent = "No eligible participants yet.";
+    // An opted-in account without a row still needs an eligible active plan.
     if (account.leaderboardEnabled && !entries.some((entry) => entry.isCurrentUser)) {
       const eligibility = document.createElement("p");
       eligibility.className = "mu";

@@ -1,5 +1,6 @@
 // Shared HTML escaping, toast messages and the original planner transitions.
 
+// Use before interpolating text into markup. textContent is safe for text-only DOM updates.
 export function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
@@ -43,6 +44,7 @@ for (let index = 0; index <= 40; index++) {
 }
 const springEasing = `linear(${springSamples.join(",")})`;
 
+// Set the transition curve and update the shared pointer position used by CSS highlights.
 export function initializeEffects() {
   document.documentElement.style.setProperty("--spr", springEasing);
   addEventListener("pointermove", (event) => {
@@ -71,6 +73,7 @@ export function animateView(view) {
   });
 }
 
+// Scatter short-lived DOM particles around the completed task or week button.
 export function animateCompletion(button) {
   if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
   const bounds = button.getBoundingClientRect();
@@ -91,6 +94,7 @@ export function animateCompletion(button) {
   }
 }
 
+// Stagger status pill transitions after a confirmed plan change.
 export function animateStatus(container) {
   if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
   Array.from(container.children).forEach((pill, index) => {

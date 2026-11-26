@@ -13,7 +13,7 @@ import { animateStatus, animateView, initializeEffects, showToast } from "./ui.j
 import { renderSettings } from "./settings.js";
 import { renderPlan, renderStatus, renderWeek } from "./views.js";
 
-// Account-scoped browser storage
+// -- Account-scoped browser storage --
 const { userId } = document.body.dataset;
 const planStorageKey = `aura-planner-v2:${userId}`;
 const legacyStorageKey = `aura-planner-v1:${userId}`;
@@ -22,6 +22,7 @@ const main = document.getElementById("main");
 const header = document.getElementById("top");
 const pills = document.getElementById("pills");
 
+// Legacy browser plans are read for export only. Active edits go through the API.
 function readStorage(key) {
   try { return localStorage.getItem(key); }
   catch { return null; }
@@ -37,6 +38,7 @@ function viewedPlan() {
   return archivedPlan || activePlan;
 }
 let activeView = "dashboard";
+// View selections and unfinished input context are local to this page.
 const state = {
   weekIndex: 0, monthOffset: 0, selectedGoalId: "", openArcs: new Map(),
 };
@@ -45,6 +47,7 @@ const savedTheme = readStorage(themeStorageKey);
 if (savedTheme) document.documentElement.dataset.theme = savedTheme;
 initializeEffects();
 
+// Supply the current view's goals when the office syncs. Archives display labels without live desk hours.
 const office = createOffice(document.getElementById("arena"), () => {
   const currentPlan = viewedPlan();
   if (!currentPlan) return [];
@@ -52,17 +55,20 @@ const office = createOffice(document.getElementById("arena"), () => {
   return currentPlan.goals.map((goal) => ({ ...goal, hours: day?.hours[goal.id] || 0 }));
 });
 
+// -- Saving and restoring the view --
 // Serialize edits in event order. Each request changes only its named records.
 let pending = Promise.resolve();
 let queuedEdits = 0;
 function save(path, method, data, message, onSuccess) {
   if (archivedPlan || !activePlan) return Promise.resolve();
   const planId = activePlan.id;
+  // Count queued requests so rapid edits trigger one final view refresh.
   queuedEdits++;
   pending = pending.then(async () => {
     try {
       if (activePlan?.id !== planId) return;
       const confirmed = await changePlan(planId, path, method, data);
+      // Replace the local snapshot only with confirmed server data. Archive and delete free the active slot.
       activePlan = confirmed?.status === "active" ? confirmed : null;
       if (!activePlan) {
         demoModeEnabled = false;
@@ -102,11 +108,13 @@ function refreshAfterSave() {
     office.sync();
     return;
   }
+  // Save draft text and caret positions before replacing DOM nodes.
   const editors = Array.from(main.querySelectorAll(".add input"));
   const drafts = editors.map((field) => ({
     text: field.value, goal: field.closest(".add").querySelector("select").value,
     focused: field === document.activeElement, start: field.selectionStart, end: field.selectionEnd,
   }));
+  // Restore focus on the matching replacement controls without scrolling.
   render();
   if (focusIndex >= 0) main.querySelectorAll(otherControls)[focusIndex]?.focus({ preventScroll: true });
   main.querySelectorAll(".add input").forEach((field, index) => {
@@ -121,6 +129,7 @@ function refreshAfterSave() {
   });
 }
 
+// Choose the plan shown by the planner. An archive never takes over the editable slot.
 function openPlan(plan) {
   archivedPlan = plan?.status === "archived" ? plan : null;
   if (archivedPlan || plan?.id !== activePlan?.id) demoModeEnabled = false;
@@ -137,6 +146,7 @@ function resetViewState(plan) {
   state.openArcs.clear();
 }
 
+// Start on the reference date's week, or the nearest endpoint for past and future plans.
 function initialWeek(plan) {
   const date = referenceDate(plan);
   const index = weekIndexForDate(plan, date);
@@ -144,9 +154,10 @@ function initialWeek(plan) {
   return date < plan.startDate ? 0 : plan.weeks.length - 1;
 }
 
-// Navigation and theme controls
+// -- Navigation and theme controls --
 const renderers = { dashboard: renderDashboard, plan: renderPlan, week: renderWeek, stats: renderStats };
 
+// Clear archive-only selections when entering account Settings or the History list.
 function navigate(view) {
   if (archivedPlan && (view === "history" || view === "settings")) {
     archivedPlan = null;
@@ -168,14 +179,17 @@ addEventListener("keydown", (event) => {
   if (/^[1-4]$/.test(event.key)) navigate(tabNames[Number(event.key) - 1]);
 });
 
+// -- View rendering --
 // Render onboarding or the selected planner view.
 function render() {
+  // Rebuild the header only when the available planner tabs change.
   const currentPlan = viewedPlan();
   if (!header.querySelector("#profile-button") || Boolean(header.querySelector("#tabs")) !== Boolean(currentPlan)) {
     mountNavigation(header, navigate, themeStorageKey, office);
     if (!currentPlan) header.querySelector("#tabs").remove();
     header.classList.toggle("without-plan", !currentPlan);
   }
+  // Mount a fresh subtree so handlers from the old tab do not keep running.
   main.innerHTML = '<div class="v"></div>';
   const container = main.firstElementChild;
   if (!currentPlan || archivedPlan || activeView === "history" || activeView === "leaderboard") {
@@ -202,6 +216,7 @@ function render() {
     });
     return;
   }
+  // Wait for a queued archive or delete request before loading the list.
   if (activeView === "history") {
     updateNavigation();
     pending.then(() => {

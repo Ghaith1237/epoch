@@ -8,6 +8,7 @@ export const tabNames = ["dashboard", "plan", "week", "stats"];
 const sun = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 const moon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
 
+// Mount the header and bind controls after the plan or onboarding state is known.
 export function mountNavigation(header, navigate, themeStorageKey, office) {
   header.innerHTML = `
     <span class="logo">Epoch</span><nav id="tabs" aria-label="Planner"><span id="pill"></span>
@@ -25,23 +26,17 @@ export function mountNavigation(header, navigate, themeStorageKey, office) {
   const panel = header.querySelector("#profile-panel");
   panel.querySelector("strong").textContent = document.body.dataset.userName;
   profileButton.onclick = () => showProfile(panel.hidden);
-  panel.querySelector("[data-settings]").onclick = () => {
-    showProfile(false);
-    profileButton.focus();
-    navigate("settings");
-  };
-  panel.querySelector("[data-history]").onclick = () => {
-    showProfile(false);
-    profileButton.focus();
-    navigate("history");
-  };
-  panel.querySelector("[data-leaderboard]").onclick = () => {
-    showProfile(false);
-    profileButton.focus();
-    navigate("leaderboard");
-  };
+  // Each menu item closes the disclosure and restores keyboard focus before navigating.
+  for (const view of ["settings", "history", "leaderboard"]) {
+    panel.querySelector("[data-" + view + "]").onclick = () => {
+      showProfile(false);
+      profileButton.focus();
+      navigate(view);
+    };
+  }
   panel.querySelector("[type=submit]").onclick = () => showProfile(false);
 
+  // CSS follows the root theme attribute, and the office rebuilds its cached art.
   const themeButton = header.querySelector("#th");
   const root = document.documentElement;
   function updateThemeIcon() {
@@ -86,6 +81,7 @@ export function updateHeader(header, activeView, currentPlan, demoModeEnabled) {
     else button.removeAttribute("aria-current");
     button.classList.toggle("on", button === activeButton);
   }
+  // The pill follows the rendered tab's position, including when the header wraps.
   const indicator = header.querySelector("#pill");
   indicator.hidden = !activeButton;
   if (activeButton) {

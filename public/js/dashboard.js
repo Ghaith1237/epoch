@@ -14,6 +14,7 @@ export function remainingPlanDays(start, end, today) {
   return Math.max(0, differenceInDays(firstRemaining, end) + 1);
 }
 
+// An archive shows a read-only summary. An active plan can show today's editable record.
 export function renderDashboard(container, context) {
   const { plan, state } = context;
   if (plan.status === "archived") {
@@ -36,6 +37,7 @@ export function renderDashboard(container, context) {
       <div class="card"><strong>${remainingPlanDays(plan.startDate, end, today)}</strong> days remaining</div>
       <div class="card"><strong>${calculateStreak(plan)}</strong> day streak</div>
     </div>`;
+  // The Dashboard remains available before the plan starts and after its last day.
   if (!day) {
     const message = today < plan.startDate
       ? "Your daily planner opens on " + displayDate(plan.startDate) + "."

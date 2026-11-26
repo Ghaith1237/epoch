@@ -4,12 +4,14 @@ import { monthlyConsistency, percentage } from "./progress.js";
 import { displayDate } from "./dates.mjs";
 import { escapeHtml } from "./ui.js";
 
+// A goal ID filters the totals. An omitted ID adds all hours across the week's days.
 export function calculateWeekHours(week, goalId) {
-  let hours = 0;
+  let totalHours = 0;
   for (const day of week.days) {
-    hours += goalId ? (day.hours[goalId] || 0) : sumHours(day.hours);
+    const dayHours = goalId ? (day.hours[goalId] || 0) : sumHours(day.hours);
+    totalHours += dayHours;
   }
-  return hours;
+  return totalHours;
 }
 
 function sumHours(hoursByGoal) {
@@ -20,11 +22,13 @@ function roundHours(hours) {
   return Number(hours.toFixed(1));
 }
 
+// A zero budget means none has been set. Recorded hours remain independent of completion.
 export function hoursOverBudget(week) {
   if (week.hoursBudget <= 0) return 0;
   return roundHours(Math.max(0, calculateWeekHours(week) - week.hoursBudget));
 }
 
+// Both day views use these inputs. The goal ID connects each input to its saved hours.
 export function renderDayHours(day, goals, showNames = false) {
   const inputs = goals.map((goal) => `
     <div class="hr" style="--c:${goal.color}" title="${escapeHtml(goal.name)}">
@@ -36,6 +40,7 @@ export function renderDayHours(day, goals, showNames = false) {
   return `<div class="hs">${inputs}<div class="mu">${roundHours(sumHours(day.hours))}h this day</div></div>`;
 }
 
+// Show how the daily entries fit the selected week's budget.
 export function renderWeekBudget(week, goals, firstWeek) {
   const total = roundHours(calculateWeekHours(week));
   const over = hoursOverBudget(week);
@@ -46,6 +51,7 @@ export function renderWeekBudget(week, goals, firstWeek) {
     message = `<span class="okk">${total}h planned of ${week.hoursBudget}h · ${roundHours(week.hoursBudget - total)}h free</span>`;
   }
 
+  // Compare against the larger of budget or total so over-budget segments still fit.
   const tracks = [];
   const totals = [];
   for (const goal of goals) {
@@ -63,6 +69,7 @@ export function renderWeekBudget(week, goals, firstWeek) {
   </div>`;
 }
 
+// Return one month's goal totals and day totals, with a cutoff when viewing an archive.
 export function getMonthlyHours(plan, monthKey, throughDate) {
   const goalTotals = new Map(plan.goals.map((goal) => [goal.id, 0]));
   const dayTotals = new Map();
@@ -83,11 +90,13 @@ export function getMonthlyHours(plan, monthKey, throughDate) {
   return { goalTotals, dayTotals, total };
 }
 
+// The active view starts in today's month. Archived charts start at the final visible month.
 export function renderStats(container, { plan, state, render }) {
   const reference = referenceDate(plan);
-  const lastMonth = reference < plan.weeks.at(-1).endDate ? reference : plan.weeks.at(-1).endDate;
+  const planEnd = plan.weeks.at(-1).endDate;
+  const lastVisibleDate = reference < planEnd ? reference : planEnd;
   const archived = plan.status === "archived";
-  const month = archived ? new Date(lastMonth.slice(0, 7) + "-01T12:00:00") : new Date();
+  const month = archived ? new Date(lastVisibleDate.slice(0, 7) + "-01T12:00:00") : new Date();
   month.setDate(1);
   month.setMonth(month.getMonth() + state.monthOffset);
   const year = month.getFullYear();
@@ -95,8 +104,9 @@ export function renderStats(container, { plan, state, render }) {
   const monthKey = `${year}-${String(monthNumber).padStart(2, "0")}`;
   const monthLabel = displayDate(monthKey + "-01", { month: "long", year: "numeric" });
   let daysInMonth = new Date(year, monthNumber, 0).getDate();
-  if (archived && monthKey === lastMonth.slice(0, 7)) daysInMonth = Number(lastMonth.slice(-2));
+  if (archived && monthKey === lastVisibleDate.slice(0, 7)) daysInMonth = Number(lastVisibleDate.slice(-2));
   const { goalTotals, dayTotals, total } = getMonthlyHours(plan, monthKey, archived ? reference : undefined);
+  // Consistency counts eligible weeks. Hour totals above come from dated entries.
   const consistency = monthlyConsistency(plan.weeks, monthKey, reference);
   const summary = consistency.elapsed
     ? `${consistency.finished} of ${consistency.elapsed} elapsed weeks finished · ${percentage(consistency.finished, consistency.elapsed)}%`
@@ -110,6 +120,7 @@ export function renderStats(container, { plan, state, render }) {
     rows.push(`<div class="br"><span class="ch" style="--c:${goal.color}">${escapeHtml(goal.name)}</span>
       <b>${roundHours(hours)}h</b><div class="trk"><i style="background:${goal.color}" data-w="${share}"></i></div><span class="mu">${Math.round(share)}%</span></div>`);
   }
+  // Scale the bars against the largest daily value and keep the baseline visible.
   const maximum = Math.max(1, ...dayTotals.values());
   const bars = [];
   for (let day = 1; day <= daysInMonth; day++) {

@@ -11,6 +11,7 @@ export function distributeWeeks(weeks, arcCount) {
   return Array.from({ length: arcCount }, (_, index) => minimum + (index < remainder ? 1 : 0));
 }
 
+// Preview settings locally, then hand the confirmed server-generated plan to the app.
 export function renderOnboarding(container, { onPlan, legacyBackup }) {
   container.innerHTML = `
     <section class="card onboarding">
@@ -51,6 +52,7 @@ export function renderOnboarding(container, { onPlan, legacyBackup }) {
     error.hidden = !message;
   }
 
+  // Keep labels numbered after removals and enforce the visible bounds of the list.
   function updateGoalControls() {
     const rows = Array.from(goals.children);
     rows.forEach((row, index) => {
@@ -60,6 +62,7 @@ export function renderOnboarding(container, { onPlan, legacyBackup }) {
     addGoal.disabled = rows.length >= 20;
   }
 
+  // Focus a user-added row so it can be filled immediately from the keyboard.
   function appendGoal(focus = false) {
     if (goals.children.length >= 20) return;
     const row = document.createElement("div");
@@ -92,6 +95,7 @@ export function renderOnboarding(container, { onPlan, legacyBackup }) {
       </div>`).join("");
   }
 
+  // Preview the inclusive end date and require the arc lengths to match the plan length.
   function updatePreview() {
     const weeks = form.elements.durationWeeks.valueAsNumber;
     const start = form.elements.startDate.value;
@@ -102,15 +106,19 @@ export function renderOnboarding(container, { onPlan, legacyBackup }) {
     form.querySelector("[data-end-date]").textContent = isCalendarDate(end)
       ? `Last included day: ${displayDate(end)}` : "Choose a valid date and duration.";
     const allocations = Array.from(arcs.querySelectorAll("[name=arcWeeks]"));
-    const allocated = allocations.reduce((sum, input) => sum + (input.valueAsNumber || 0), 0);
-    const remaining = (weeks || 0) - allocated;
+    let allocatedWeeks = 0;
+    for (const input of allocations) {
+      allocatedWeeks += input.valueAsNumber || 0;
+    }
+    const remaining = (weeks || 0) - allocatedWeeks;
     const allocation = remaining < 0 ? `${-remaining} over` : `${remaining} remaining`;
-    form.querySelector("[data-allocation]").textContent = `${allocated} weeks allocated · ${allocation}`;
+    form.querySelector("[data-allocation]").textContent = `${allocatedWeeks} weeks allocated · ${allocation}`;
     submit.disabled = !isCalendarDate(end) || remaining !== 0 ||
       allocations.length !== arcCount.valueAsNumber || allocations.some((input) => !input.validity.valid);
   }
 
   addGoal.onclick = () => appendGoal(true);
+  // One listener handles input from the static form and its dynamically added rows.
   form.addEventListener("input", (event) => {
     if (event.target.name === "durationWeeks" || event.target === arcCount) rebuildArcs();
     updatePreview();
@@ -122,6 +130,7 @@ export function renderOnboarding(container, { onPlan, legacyBackup }) {
   container.querySelector("[data-download-legacy]")?.addEventListener("click", () => {
     downloadBackup(legacyBackup, "aura-previous-plan.json");
   });
+  // Send configuration only. Express supplies IDs, week records and the owner.
   form.onsubmit = async (event) => {
     event.preventDefault();
     showError("");
