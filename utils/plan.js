@@ -21,11 +21,13 @@ function validateOnboarding(settings) {
   if (!Number.isInteger(durationWeeks) || durationWeeks < 1 || durationWeeks > 104) {
     return "Choose a duration from 1 to 104 whole weeks.";
   }
+  // Include the start day when calculating the last day of the plan.
   if (!isCalendarDate(addDays(startDate, durationWeeks * 7 - 1))) return "Choose an earlier start date.";
   if (!Array.isArray(goals) || goals.length < 1 || goals.length > goalColors.length) {
     return "Enter between 1 and 20 goals.";
   }
   if (!goals.every(validName)) return "Give each goal a name of up to 80 characters.";
+  // Compare normalized names for uniqueness while retaining each label's original case.
   const normalizedGoals = goals.map((name) => name.trim().toLowerCase());
   if (new Set(normalizedGoals).size !== goals.length) return "Goal names must be different.";
   if (!Array.isArray(arcs) || arcs.length < 1 || arcs.length > durationWeeks) {
@@ -56,6 +58,7 @@ function createWeek(startDate, number, arcId) {
   };
 }
 
+// Store records as flat arrays and connect them with stable IDs.
 function generatePlan(settings, ownerId) {
   const { startDate, durationWeeks } = settings;
   const goals = settings.goals.map((name, index) => ({

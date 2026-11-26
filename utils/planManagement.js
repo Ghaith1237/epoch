@@ -32,16 +32,19 @@ function extendPlan(plan, body) {
   plan.durationWeeks = duration;
 }
 
+// Recompute allowed transfers from saved state. The browser's selection is only a request.
 function transferWeek(plan, body) {
   fields(body, ["weekId", "sourceId", "destinationId"]);
   const choice = availableTransfers(plan).find((option) => option.weekId === body.weekId &&
     option.sourceId === body.sourceId && option.destinationId === body.destinationId);
   if (!choice) reject("Only empty boundary weeks between future arcs can move. Each arc must retain a week.");
+  // Move the arc assignment and balance both durations. The week's dates and ID stay fixed.
   findRecord(plan.weeks, choice.weekId).arcId = choice.destinationId;
   findRecord(plan.arcs, choice.sourceId).durationWeeks--;
   findRecord(plan.arcs, choice.destinationId).durationWeeks++;
 }
 
+// Freeze the plan in History and use its archive timestamp as the historical reference.
 function archivePlan(plan, body) {
   if (body !== undefined && (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length))
     reject("Archiving does not accept plan fields.");

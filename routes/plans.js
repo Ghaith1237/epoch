@@ -7,6 +7,7 @@ const changes = require("../utils/planChanges");
 const management = require("../utils/planManagement");
 const router = express.Router();
 
+// -- Authentication, CSRF and JSON parsing --
 // The session supplies identity. All writes also need the session's CSRF token.
 router.use((request, response, next) => {
   response.set("Cache-Control", "no-store");
@@ -19,11 +20,14 @@ router.use((request, response, next) => {
 });
 router.use(express.json({ limit: "64kb" }));
 
+// -- Active plan and archive summaries --
+// A null active plan is a successful response and tells the browser to show onboarding.
 router.get("/active", (request, response) => {
   const active = readPlans().find((plan) => plan.ownerId === request.session.userId && plan.status === "active");
   response.json(active || null);
 });
 
+// Generate the plan only after validating fields and confirming the account has an open slot.
 router.post("/", (request, response) => {
   const settings = request.body;
   changes.fields(settings, ["name", "startDate", "durationWeeks", "goals", "arcs"]);
@@ -52,19 +56,27 @@ router.get("/history", (request, response) => {
   response.json(history);
 });
 
-// Each operation reads, validates and writes synchronously. Other requests in
-// this single Node process cannot interleave, and rejected changes never reach disk.
+// -- Ownership and plan operations --
+// A plan ID selects the record. The session's user ID authorizes access to it.
+function findOwnedPlan(plans, request) {
+  const plan = plans.find((entry) => entry.id === request.params.planId &&
+    entry.ownerId === request.session.userId);
+  if (!plan) changes.reject("Plan not found.", 404);
+  return plan;
+}
+
+// The read, validation and write run synchronously in this process.
+// Save only after an operation completes without throwing.
 function ownedPlan(operation) {
   return (request, response) => {
     const plans = readPlans();
-    const plan = plans.find((entry) => entry.id === request.params.planId &&
-      entry.ownerId === request.session.userId);
-    if (!plan) changes.reject("Plan not found.", 404);
+    const plan = findOwnedPlan(plans, request);
     if (!operation) return response.json(plan);
+    // Archives can be read or deleted explicitly, while edits require an active plan.
     if (plan.status !== "active") changes.reject("Archived plans are read-only.", 409);
-    operation(plan, request, plans);
+    operation(plan, request);
     savePlans(plans);
-    response.json(plans.includes(plan) ? plan : null);
+    response.json(plan);
   };
 }
 
@@ -81,13 +93,12 @@ router.get("/:planId", ownedPlan());
 // Deletion is a separate lifecycle action. The active-only edit guard stays intact.
 router.delete("/:planId", (request, response) => {
   const plans = readPlans();
-  const index = plans.findIndex((plan) => plan.id === request.params.planId &&
-    plan.ownerId === request.session.userId);
-  if (index < 0) changes.reject("Plan not found.", 404);
-  plans.splice(index, 1);
+  const plan = findOwnedPlan(plans, request);
+  plans.splice(plans.indexOf(plan), 1);
   savePlans(plans);
   response.json(null);
 });
+// -- Tasks, hours and plan fields --
 router.post("/:planId/tasks", ownedPlan((plan, request) => changes.addTask(plan, request.body)));
 router.patch("/:planId/tasks/:id", ownedPlan((plan, request) => changes.changeTask(plan, request.params.id, request.body)));
 router.delete("/:planId/tasks/:id", ownedPlan((plan, request) => changes.deleteTask(plan, request.params.id)));

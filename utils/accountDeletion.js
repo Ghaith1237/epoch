@@ -12,6 +12,7 @@ function recoverAccountDeletion() {
   const { userId, removedPlans } = JSON.parse(fs.readFileSync(recoveryFile, "utf8"));
   if (readUsers().some((account) => account.id === userId)) {
     const plans = readPlans();
+    // Add back only missing records so a retry cannot produce duplicates.
     const savedIds = new Set(plans.map((plan) => plan.id));
     const missingPlans = removedPlans.filter((plan) => !savedIds.has(plan.id));
     if (missingPlans.length) savePlans(plans.concat(missingPlans));
@@ -25,6 +26,7 @@ function removeAccount(users, account) {
   recoverAccountDeletion();
   const plans = readPlans();
   const removedPlans = plans.filter((plan) => plan.ownerId === account.id);
+  // Record recovery data first. If the user write never occurs, startup can put their plans back.
   writePrivateJson(recoveryFile, { userId: account.id, removedPlans });
   try {
     savePlans(plans.filter((plan) => plan.ownerId !== account.id));

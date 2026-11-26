@@ -9,6 +9,7 @@ const filename = path.join(__dirname, "../data/plans.json");
 function writePrivateJson(destination, data) {
   const temporary = destination + "." + randomUUID() + ".tmp";
   try {
+    // Exclusive creation and owner-only permissions protect the private temporary file.
     fs.writeFileSync(temporary, JSON.stringify(data) + "\n", { flag: "wx", mode: 0o600 });
     fs.renameSync(temporary, destination);
   } finally {
@@ -16,10 +17,12 @@ function writePrivateJson(destination, data) {
   }
 }
 
+// Plan routes replace the full snapshot after authorization and validation succeed.
 function savePlans(plans) {
   writePrivateJson(filename, plans);
 }
 
+// Reject unexpected storage shapes instead of treating damaged data as an empty planner.
 function readPlans() {
   const plans = JSON.parse(fs.readFileSync(filename, "utf8"));
   if (!Array.isArray(plans)) throw new Error("Invalid plan storage");

@@ -4,11 +4,12 @@ const bcrypt = require("bcryptjs");
 const { randomBytes, timingSafeEqual } = require("node:crypto");
 const { readUsers, addUser } = require("./utils/users");
 
-// Form fields and validation
+// -- Form fields and credentials --
 function textField(value) {
   return typeof value === "string" ? value : "";
 }
 
+// Registration, login and email changes compare the same normalized address.
 function normalizeEmail(value) {
   return textField(value).trim().toLowerCase();
 }
@@ -18,6 +19,7 @@ function validEmail(email) {
 }
 
 const passwordCost = 10;
+// Apply identical password rules when creating an account or changing its password.
 function passwordError(password, confirmation) {
   if (password.length < 8) return "Use at least eight characters for your password.";
   // Bcrypt silently ignores bytes beyond its input limit.
@@ -26,30 +28,35 @@ function passwordError(password, confirmation) {
   return "";
 }
 
+// Only the server's validation decides whether to create an account.
 function registrationError(name, email, password, confirmation) {
   if (!name) return "Enter your name.";
   if (!validEmail(email)) return "Enter a valid email address.";
   return passwordError(password, confirmation);
 }
 
-// Session-backed CSRF protection for all authentication forms
+// -- Session-backed CSRF protection --
+// The form or frontend receives this token from the same session that must validate it.
 function csrfToken(session) {
   if (!session.csrfToken) session.csrfToken = randomBytes(32).toString("hex");
   return session.csrfToken;
 }
 
+// Cross-site requests can carry cookies. A matching token proves the page had access to this session.
 function verifyCsrf(request, response, next) {
-  const expected = Buffer.from(request.session.csrfToken || "");
-  const received = Buffer.from(textField(request.get("X-CSRF-Token") || request.body?.csrfToken));
-  if (!expected.length || expected.length !== received.length ||
-      !timingSafeEqual(expected, received)) {
+  const expectedToken = Buffer.from(request.session.csrfToken || "");
+  const submittedValue = request.get("X-CSRF-Token") || request.body?.csrfToken;
+  const submittedToken = Buffer.from(textField(submittedValue));
+  // The constant-time comparison requires equally sized buffers.
+  const canCompare = expectedToken.length > 0 && expectedToken.length === submittedToken.length;
+  if (!canCompare || !timingSafeEqual(expectedToken, submittedToken)) {
     if (request.originalUrl.startsWith("/api/")) return response.status(403).json({ error: "Reload the page and try again." });
     return response.status(403).send("This form has expired. Go back and reload it before trying again.");
   }
   next();
 }
 
-// Account lookup also invalidates dashboard access if the stored account is gone.
+// Authentication checks both session identity and whether the account still exists.
 function requireLogin(request, response, next) {
   const userId = request.session.userId;
   const account = userId && readUsers().find((user) => user.id === userId);
@@ -65,6 +72,7 @@ function requireLogin(request, response, next) {
   return response.redirect("/login");
 }
 
+// Repopulate only non-secret form fields after a validation error.
 function renderAuthForm(request, response, page, values = {}) {
   response.render("auth", {
     page,
@@ -76,7 +84,7 @@ function renderAuthForm(request, response, page, values = {}) {
   });
 }
 
-// Registration, login and logout
+// -- Registration, login and logout --
 function createAuthRouter(cookieName, cookieOptions) {
   const router = express.Router();
   router.use(["/register", "/login", "/dashboard", "/logout"], (request, response, next) => {
@@ -95,6 +103,7 @@ function createAuthRouter(cookieName, cookieOptions) {
     const error = registrationError(name, email, password, confirmation);
 
     if (error) return renderAuthForm(request, response.status(400), "register", { name, email, error });
+    // Store the bcrypt hash, then let the storage helper check for duplicate emails before writing.
     const passwordHash = await bcrypt.hash(password, passwordCost);
     if (!addUser({ name, email, passwordHash })) {
       return renderAuthForm(request, response.status(409), "register", {
@@ -109,6 +118,7 @@ function createAuthRouter(cookieName, cookieOptions) {
     const password = textField(request.body.password);
     const user = readUsers().find((entry) => entry.email === email);
 
+    // Missing accounts and incorrect passwords use the same response text.
     if (!user || !password || bcrypt.truncates(password) ||
         !(await bcrypt.compare(password, user.passwordHash))) {
       return renderAuthForm(request, response.status(401), "login", {
@@ -136,6 +146,7 @@ function createAuthRouter(cookieName, cookieOptions) {
   });
 
   router.post("/logout", requireLogin, verifyCsrf, (request, response, next) => {
+    // Expire the server session and clear the browser cookie with the original options.
     request.session.destroy((error) => {
       if (error) return next(error);
       response.clearCookie(cookieName, cookieOptions);

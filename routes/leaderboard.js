@@ -16,6 +16,7 @@ function compareEntries(first, second) {
   return first.name.localeCompare(second.name, "en");
 }
 
+// Recalculate on each signed-in request so opt-outs and edits take effect on the next read.
 router.get("/", (request, response, next) => {
   response.set("Cache-Control", "no-store");
   next();
@@ -26,6 +27,7 @@ router.get("/", (request, response, next) => {
     if (plan.status === "active") activePlans.set(plan.ownerId, plan);
   }
 
+  // Capture the Toronto date once so every participant has the same cutoff.
   const today = planningDate();
   const entries = [];
   for (const account of participants) {
@@ -33,6 +35,7 @@ router.get("/", (request, response, next) => {
     if (!plan) continue;
     const weeks = elapsedWeeks(plan.weeks, today);
     if (!weeks.length) continue;
+    // The numerator and denominator cover the same elapsed period in the active plan.
     const finishedWeeks = finishedWeekCount(weeks);
 
     // Build a new object with only the fields participants agreed to share.

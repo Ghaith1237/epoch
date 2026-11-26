@@ -2,11 +2,13 @@
 const { randomUUID } = require("node:crypto");
 const { finishBlockReason } = require("../public/js/weekRules.mjs");
 
-// Request validation
+// -- Request validation --
+// Mark validation errors so the router can safely return their messages to the caller.
 function reject(message, status = 400) {
   throw Object.assign(new Error(message), { publicStatus: status });
 }
 
+// Validate the field names before touching the plan. Values are checked by each operation.
 function fields(body, allowed) {
   if (!body || typeof body !== "object" || Array.isArray(body) || !Object.keys(body).length ||
       Object.keys(body).some((key) => !allowed.includes(key))) reject("Unexpected or missing fields.");
@@ -30,6 +32,7 @@ function findRecord(records, id) {
   return record;
 }
 
+// A date must point to a day already present in the authorized plan.
 function findDay(plan, date) {
   for (const week of plan.weeks) {
     const day = week.days.find((entry) => entry.date === date);
@@ -38,7 +41,7 @@ function findDay(plan, date) {
   reject("Choose a day in this plan.");
 }
 
-// Task and deliverable placement
+// -- Task, deliverable and week completion rules --
 function requireOpenWeek(week) {
   if (week.completed) reject("Reopen this week before changing its tasks.", 409);
 }
@@ -55,6 +58,7 @@ function setWeekCompletion(plan, weekId, completed, body) {
   week.completed = completed;
 }
 
+// The same task record can live in a dated task list or a weekly deliverable list.
 function targetList(plan, body) {
   if (Object.hasOwn(body, "date") === Object.hasOwn(body, "weekId"))
     reject("Specify one day or deliverable week.");
@@ -73,6 +77,7 @@ function targetList(plan, body) {
   return week.deliverables;
 }
 
+// Return the actual list holding the task so edits and deletion update the stored record.
 function findTaskList(plan, id) {
   for (const week of plan.weeks) {
     const lists = [week.deliverables, ...week.days.map((day) => day.tasks)];
@@ -91,12 +96,14 @@ function checkedGoal(plan, goalId) {
   return goalId;
 }
 
+// Generate identifiers and completion state on the server.
 function addTask(plan, body) {
   fields(body, ["date", "weekId", "text", "goalId"]);
   const goalId = checkedGoal(plan, body.goalId === undefined ? "" : body.goalId);
   targetList(plan, body).push({ id: randomUUID(), text: validText(body.text, 500), goalId, done: false });
 }
 
+// A patch changes only supplied fields and may move the same task to another open list.
 function changeTask(plan, id, body) {
   fields(body, ["date", "weekId", "text", "goalId", "done"]);
   const list = findTaskList(plan, id);
@@ -108,8 +115,12 @@ function changeTask(plan, id, body) {
     task.done = body.done;
   }
   if ("date" in body || "weekId" in body) {
-    const target = targetList(plan, body);
-    if (target !== list) target.push(...list.splice(list.indexOf(task), 1));
+    const destinationList = targetList(plan, body);
+    if (destinationList !== list) {
+      // Preserve the task ID, goal and completion when moving it.
+      list.splice(list.indexOf(task), 1);
+      destinationList.push(task);
+    }
   }
 }
 
@@ -118,11 +129,12 @@ function deleteTask(plan, id) {
   list.splice(list.findIndex((task) => task.id === id), 1);
 }
 
-// Hours, budget and editable Plan fields
+// -- Hours, budget and editable Plan fields --
 function updateHours(plan, body) {
   fields(body, ["goalId", "date", "hours"]);
   findRecord(plan.goals, body.goalId);
   const day = findDay(plan, body.date);
+  // Validate the per-goal value and the combined daily total before the router saves.
   day.hours[body.goalId] = hours(body.hours, 24);
   if (Object.values(day.hours).reduce((sum, value) => sum + value, 0) > 24)
     reject("Total recorded hours in a day cannot exceed 24.");

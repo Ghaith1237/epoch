@@ -6,12 +6,14 @@ const { randomUUID } = require("node:crypto");
 const dataDirectory = path.join(__dirname, "..", "data");
 const usersFile = path.join(dataDirectory, "users.json");
 
+// Create the private directory on first run and surface malformed existing files at startup.
 function initializeUsers() {
   fs.mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
   if (!fs.existsSync(usersFile)) writeUsers([]);
   readUsers();
 }
 
+// Read a fresh snapshot before authorization or a synchronous read-modify-write.
 function readUsers() {
   const users = JSON.parse(fs.readFileSync(usersFile, "utf8"));
   if (!Array.isArray(users)) throw new Error("Expected an array in users.json.");
@@ -27,6 +29,7 @@ function writeUsers(users) {
       flag: "wx",
       mode: 0o600,
     });
+    // Only replace the previous account file after the entire new file is written.
     fs.renameSync(temporaryFile, usersFile);
   } finally {
     fs.rmSync(temporaryFile, { force: true });
