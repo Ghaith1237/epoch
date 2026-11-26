@@ -1,6 +1,10 @@
-// The office owns its canvas, tile grid, characters and animation loop.
+// Frontend canvas renderer for both public pages and the planner.
+// The planner supplies goal information through a callback. The office owns
+// the grid, movement and rendering state without writing planner data.
+// Return sync for goal changes and refresh for theme changes.
 export function createOffice(canvas, getGoals) {
-  // CANVAS AND ART PALETTE
+  // -- Canvas, palette and scene state --
+  // The 2D context draws rectangles and text. Each grid tile spans 16 canvas pixels.
   const canvasContext = canvas.getContext("2d"),
     TILE_SIZE = 16,
     skinColors = ["#f2c9a0", "#d9a273", "#a9704a", "#6b4429"],
@@ -14,6 +18,7 @@ export function createOffice(canvas, getGoals) {
       "#e8e8f0",
       "#f472b6",
     ];
+  // Pixel dimensions size the visible canvas. Rows and columns size the collision grid.
   let canvasWidth,
     canvasHeight,
     columns,
@@ -30,6 +35,7 @@ export function createOffice(canvas, getGoals) {
     ambientCharacterCount = 0,
     lightTheme = false,
     paintingRooms = false;
+  // Convert each room color once. The draw helper selects the cached conversion when painting rooms.
   const themeColorCache = {};
   // A fixed seed means resizing gives the same room sequence.
   function layoutRandom() {
@@ -37,19 +43,23 @@ export function createOffice(canvas, getGoals) {
     return layoutSeed / 2147483647;
   }
 
+  // Pixel rectangles paint either the room cache or the visible canvas, depending on the drawing context.
   const pickRandom = (items) => items[Math.floor(Math.random() * items.length)],
     drawRectangle = (x, y, width, height, color) => {
       drawingContext.fillStyle = paintingRooms ? themeColor(color) : color;
       drawingContext.fillRect(x, y, width, height);
     },
+    // The row-major index locates one obstacle flag within the flat tile array.
     markBlockedTile = (tileX, tileY) => {
       blockedTiles[tileY * columns + tileX] = 1;
     };
+  // Register the seat separately from the artwork. A desk points to its seat for monitor animation.
   function addSeat(tileX, tileY, facing, kind, desk) {
     const seat = { tileX, tileY, facing, kind, occupant: null };
     seats.push(seat);
     if (desk) desk.seat = seat;
   }
+  // Convert tile coordinates to canvas pixels. Facing changes the painted chair edge.
   function drawChair(tileX, tileY, facing, kind, desk) {
     const pixelX = tileX * TILE_SIZE,
       pixelY = tileY * TILE_SIZE;
@@ -57,6 +67,7 @@ export function createOffice(canvas, getGoals) {
     drawRectangle(pixelX + 3, facing == "u" ? pixelY + 11 : pixelY + 3, 10, 3, "#5b49b8");
     addSeat(tileX, tileY, facing, kind, desk);
   }
+  // Layer a pot and leaves, then mark the occupied tile as an obstacle.
   function drawPlant(tileX, tileY) {
     const pixelX = tileX * TILE_SIZE,
       pixelY = tileY * TILE_SIZE;
@@ -67,7 +78,8 @@ export function createOffice(canvas, getGoals) {
     drawRectangle(pixelX + 10, pixelY + 5, 4, 4, "#2fb67f");
     markBlockedTile(tileX, tileY);
   }
-  // ROOM ART AND WALKABLE TILES
+  // -- Room art and walkable tiles --
+  // Room types share dimensions but have different floor patterns, furniture and seat locations.
   function drawRoom(originX, originY, type) {
     const roomWidth = 10,
       roomHeight = 7,
@@ -78,6 +90,7 @@ export function createOffice(canvas, getGoals) {
         kitchen: ["#172229", "#1e2c34"],
       }[type],
       interiorTile = (i, j) => [originX + 1 + i, originY + 1 + j];
+    // Paint the full floor before drawing walls and furniture over it.
     for (let tileY = originY; tileY < originY + roomHeight; tileY++)
       for (let tileX = originX; tileX < originX + roomWidth; tileX++) {
         const pixelX = tileX * TILE_SIZE,
@@ -97,6 +110,7 @@ export function createOffice(canvas, getGoals) {
           continue;
         const pixelX = tileX * TILE_SIZE,
           pixelY = tileY * TILE_SIZE;
+        // Leave two tiles walkable at the bottom entrance so paths can reach the interior.
         if (tileY == originY + roomHeight - 1 && (tileX == originX + 4 || tileX == originX + 5)) {
           drawRectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, "#1b2133");
           continue;
@@ -111,10 +125,11 @@ export function createOffice(canvas, getGoals) {
         }
         markBlockedTile(tileX, tileY);
       }
+    // Draw deterministic decorations so a same-sized rebuild recreates the same room.
     [2, 6].forEach((wallOffset) => {
       const pixelX = (originX + wallOffset) * TILE_SIZE,
         pixelY = originY * TILE_SIZE,
-        decoration = (layoutRandom() * 3) | 0;
+        decoration = Math.floor(layoutRandom() * 3);
       if (decoration == 0) {
         drawRectangle(pixelX + 1, pixelY + 3, 14, 10, "#0b0d14");
         drawRectangle(pixelX + 2, pixelY + 4, 12, 8, "#17506a");
@@ -129,6 +144,7 @@ export function createOffice(canvas, getGoals) {
         drawRectangle(pixelX + 7, pixelY + 8, 3, 1, "#0b0d14");
       }
     });
+    // Furniture marks obstacles, and nearby walkable tiles can be registered as seats.
     if (type == "office") {
       for (const [i, j] of [
         [1, 0],
@@ -221,16 +237,20 @@ export function createOffice(canvas, getGoals) {
     }
     if (layoutRandom() < 0.6 && originX + 10 < columns) drawPlant(originX + 10, originY + roomHeight - 1);
   }
-  // PATHFINDING AND CHARACTER MOVEMENT
+  // -- Breadth-first search on the tile grid --
   // Breadth-first search visits the nearest tiles first. It remembers which
   // tile led to each neighbor, then traces those links back from the target.
   function findPath(startX, startY, targetX, targetY) {
+    // Encode a tile as its row offset plus column. Division and remainder recover its coordinates.
     const start = startY * columns + startX;
     const target = targetY * columns + targetX;
     const queue = [start];
+    // A typed integer array fits one predecessor per tile. The -1 sentinel means unvisited.
     const previous = new Int32Array(columns * rows).fill(-1);
     previous[start] = start;
+    // Check the four orthogonal steps in order. No diagonal step can cut through a wall.
     const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    // Read the queue from the front and append new neighbors at the end. This explores by distance.
     for (let index = 0; index < queue.length && previous[target] < 0; index++) {
       const tile = queue[index];
       const x = tile % columns;
@@ -238,6 +258,7 @@ export function createOffice(canvas, getGoals) {
       for (const [stepX, stepY] of directions) {
         const nextX = x + stepX;
         const nextY = y + stepY;
+        // Reject out-of-grid coordinates before indexing. Then skip walls and previously queued tiles.
         if (nextX < 0 || nextY < 0 || nextX >= columns || nextY >= rows) continue;
         const neighbor = nextY * columns + nextX;
         if (previous[neighbor] >= 0 || blockedTiles[neighbor]) continue;
@@ -246,14 +267,18 @@ export function createOffice(canvas, getGoals) {
       }
     }
 
+    // No route leaves the target unvisited. Otherwise follow predecessors from target back to start.
     if (previous[target] < 0) return null;
     const path = [];
     for (let tile = target; tile !== start; tile = previous[tile]) {
       path.push([tile % columns, Math.floor(tile / columns)]);
     }
+    // Reverse the collected steps so the next tile is first. The starting tile is already occupied.
     return path.reverse();
   }
 
+  // -- Destinations, seat reservations and movement --
+  // Try unblocked tiles when seats are unavailable. Spawning also tries to avoid other actors.
   function randomWalkableTile(avoidOccupied = false) {
     let fallback = [0, 0];
     for (let attempt = 0; attempt < 200; attempt++) {
@@ -284,6 +309,7 @@ export function createOffice(canvas, getGoals) {
     return "stool";
   }
 
+  // Prefer a free seat of the chosen type. Fall back to other seats or a walkable tile.
   function chooseDestination(character, spawning = false) {
     const freeSeats = seats.filter((seat) => !seat.occupant);
     const preference = preferredSeat(character, Math.random());
@@ -302,6 +328,7 @@ export function createOffice(canvas, getGoals) {
     } else {
       const startX = Math.floor(character.x / TILE_SIZE);
       const startY = Math.floor((character.y - 4) / TILE_SIZE);
+      // The sprite stores pixel coordinates. Convert its standing anchor back to a grid tile.
       const path = findPath(startX, startY, targetX, targetY);
       if (!path) {
         character.state = "wait";
@@ -311,12 +338,14 @@ export function createOffice(canvas, getGoals) {
       character.path = path;
       character.state = "walk";
     }
+    // Reserve the destination after finding a path so another character cannot pick it.
     if (seat) {
       seat.occupant = character;
       character.seat = seat;
     }
   }
 
+  // Sitting and waiting use a countdown. Walking consumes a path one tile at a time.
   function updateCharacter(character, seconds) {
     if (character.state !== "walk") {
       character.secondsRemaining -= seconds;
@@ -324,6 +353,7 @@ export function createOffice(canvas, getGoals) {
       return;
     }
 
+    // An empty path means arrival. The chosen seat and goal hours determine the pause.
     const nextTile = character.path[0];
     if (!nextTile) {
       character.state = "sit";
@@ -339,7 +369,9 @@ export function createOffice(canvas, getGoals) {
     const dx = targetX - character.x;
     const dy = targetY - character.y;
     const distance = Math.hypot(dx, dy);
+    // At 34 canvas pixels per second, elapsed time keeps speed independent of frame rate.
     const step = 34 * seconds;
+    // Snap to a nearby target to avoid overshoot. Otherwise move along the normalized direction.
     if (distance <= step) {
       character.x = targetX;
       character.y = targetY;
@@ -348,14 +380,17 @@ export function createOffice(canvas, getGoals) {
       character.x += dx / distance * step;
       character.y += dy / distance * step;
     }
+    // The larger movement component determines the direction the sprite faces.
     if (Math.abs(dx) > Math.abs(dy)) character.direction = dx > 0 ? "r" : "l";
     else if (distance > 0.5) character.direction = dy > 0 ? "d" : "u";
   }
 
-  // CHARACTER AND MONITOR DRAWING
+  // -- Character sprites, monitors and frame composition --
+  // Layer pixel rectangles for the shadow, head, shirt and legs around the sprite anchor.
   function drawCharacter(character) {
     const seated = character.state == "sit" && character.seat && character.seat.kind != "coffee",
       walking = character.state == "walk",
+      // Truncate the animation phase and take its low bit to alternate the two stride poses.
       stride = walking ? ((elapsedSeconds * 8) | 0) & 1 : 0,
       spriteX = Math.round(character.x) - 5,
       spriteY = Math.round(character.y) - 15 + (seated ? 3 : 0) - (walking && stride ? 1 : 0),
@@ -385,13 +420,16 @@ export function createOffice(canvas, getGoals) {
       drawRectangle(spriteX + 7, spriteY + 12 + rightLeg, 2, 1, outline);
     }
   }
+  // Reuse the static backdrop and draw changing details in front of it in depth order.
   function drawScene() {
     drawingContext = canvasContext;
     canvasContext.drawImage(roomCanvas, 0, 0);
     desks.forEach((desk) => {
+      // A reservation lights the monitor only once the character is sitting at that desk.
       const monitorOn = desk.seat && desk.seat.occupant && desk.seat.occupant.state == "sit";
       drawRectangle(desk.x, desk.y, 12, 9, "#0b0d14");
       drawRectangle(desk.x + 1, desk.y + 1, 10, 6, monitorOn ? "#22d3ee" : "#10303a");
+      // Each lit screen has three bars whose widths vary with frame time.
       if (monitorOn)
         for (let i = 0; i < 3; i++)
           drawRectangle(
@@ -406,7 +444,7 @@ export function createOffice(canvas, getGoals) {
     [...characters].sort((first, second) => first.y - second.y).forEach(drawCharacter);
     drawLabels();
   }
-  // LIGHT THEME PALETTE
+  // -- Light theme palette --
   // Shift the original room colors to lighter tones, leaving sprite colors intact.
   function themeColor(color) {
     if (!lightTheme || color[0] != "#") return color;
@@ -420,12 +458,14 @@ export function createOffice(canvas, getGoals) {
       range = brightest - darkest;
     let hue = 0,
       saturation = 0;
+    // Find hue and saturation from the RGB channel range. Gray shades keep zero saturation.
     if (range) {
       saturation = range / (1 - Math.abs(2 * lightness - 1));
       if (brightest === red) hue = ((green - blue) / range + 6) % 6;
       else if (brightest === green) hue = (blue - red) / range + 2;
       else hue = (red - green) / range + 4;
     }
+    // Lift dark room colors, then choose the matching RGB sector and round channels down.
     const newLightness = 0.97 - 0.88 * lightness,
       chroma = (1 - Math.abs(2 * newLightness - 1)) * Math.min(1, saturation * 0.75),
       secondary = chroma * (1 - Math.abs((hue % 2) - 1)),
@@ -441,7 +481,8 @@ export function createOffice(canvas, getGoals) {
     return (themeColorCache[color] =
       `rgb(${((channels[0] + offset) * 255) | 0},${((channels[1] + offset) * 255) | 0},${((channels[2] + offset) * 255) | 0})`);
   }
-  // GOAL CHARACTERS
+  // -- Goal characters and labels --
+  // Position, path, seat and timers drive behavior. Palette fields drive the sprite drawing.
   function spawnCharacter(goal) {
     const character = {
       x: 0, y: 0, path: [], seat: null, state: "sit", secondsRemaining: 0, direction: "d",
@@ -453,6 +494,7 @@ export function createOffice(canvas, getGoals) {
     characters.push(character);
   }
 
+  // A missing goal restores the casual shirt and clears labels and recorded hours.
   function assignGoal(character, goal) {
     character.goalId = goal?.id ?? null;
     character.hours = goal?.hours ?? 0;
@@ -460,6 +502,7 @@ export function createOffice(canvas, getGoals) {
     character.shirt = goal?.color ?? character.casualShirt;
   }
 
+  // Active and archived views supply different goal snapshots through getGoals.
   function syncGoals() {
     const goals = getGoals() || [];
     const desiredCount = Math.max(ambientCharacterCount, goals.length);
@@ -474,6 +517,7 @@ export function createOffice(canvas, getGoals) {
     while (characters.length < desiredCount) spawnCharacter(goals[characters.length]);
   }
 
+  // Center goal names above their sprites and clamp the labels to the canvas bounds.
   function drawLabels() {
     const occupied = [];
     canvasContext.font = "bold 6px ui-monospace,Menlo,monospace";
@@ -502,13 +546,14 @@ export function createOffice(canvas, getGoals) {
     }
   }
 
-  // LAYOUT CACHE AND ANIMATION
+  // -- Layout cache, resizing and animation --
   // Cache the static rooms in an offscreen canvas for reuse on every frame.
   function buildOfficeLayout() {
     lightTheme = document.documentElement.dataset.theme == "light";
     paintingRooms = true;
     columns = Math.ceil(canvasWidth / TILE_SIZE);
     rows = Math.ceil(canvasHeight / TILE_SIZE);
+    // Store one byte per tile. New tiles start unblocked until room art marks obstacles.
     blockedTiles = new Uint8Array(columns * rows);
     seats = [];
     desks = [];
@@ -516,13 +561,19 @@ export function createOffice(canvas, getGoals) {
     roomCanvas = document.createElement("canvas");
     roomCanvas.width = columns * TILE_SIZE;
     roomCanvas.height = rows * TILE_SIZE;
+    // Paint the floor grid and rooms once. drawScene copies the cache each frame.
     drawingContext = roomCanvas.getContext("2d");
-    for (let ty = 0; ty < rows; ty++)
-      for (let tx = 0; tx < columns; tx++) {
-        drawRectangle(tx * TILE_SIZE, ty * TILE_SIZE, TILE_SIZE, TILE_SIZE, (tx + ty) & 1 ? "#0f131c" : "#11151f");
-        drawRectangle(tx * TILE_SIZE, ty * TILE_SIZE, TILE_SIZE, 1, "#151a27");
-        drawRectangle(tx * TILE_SIZE, ty * TILE_SIZE, 1, TILE_SIZE, "#151a27");
+    for (let tileY = 0; tileY < rows; tileY++) {
+      for (let tileX = 0; tileX < columns; tileX++) {
+        const pixelX = tileX * TILE_SIZE;
+        const pixelY = tileY * TILE_SIZE;
+        const floorColor = (tileX + tileY) % 2 ? "#0f131c" : "#11151f";
+        drawRectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, floorColor);
+        drawRectangle(pixelX, pixelY, TILE_SIZE, 1, "#151a27");
+        drawRectangle(pixelX, pixelY, 1, TILE_SIZE, "#151a27");
       }
+    }
+    // Leave corridors between the seeded rooms and scale the ambient population to the layout.
     let roomCount = 0;
     for (let roomY = 1; roomY + 7 <= rows; roomY += 9)
       for (let roomX = 1; roomX + 10 <= columns; roomX += 12) {
@@ -530,7 +581,7 @@ export function createOffice(canvas, getGoals) {
           roomX,
           roomY,
           ["office", "office", "meet", "lounge", "kitchen", "office"][
-            (layoutRandom() * 6) | 0
+            Math.floor(layoutRandom() * 6)
           ],
         );
         roomCount++;
@@ -541,6 +592,7 @@ export function createOffice(canvas, getGoals) {
     syncGoals();
   }
 
+  // Draw at roughly half viewport resolution and let CSS scale up the pixel art.
   function resizeOffice() {
     canvasWidth = Math.ceil(innerWidth / 2);
     canvasHeight = Math.ceil(innerHeight / 2);
@@ -550,21 +602,25 @@ export function createOffice(canvas, getGoals) {
     drawScene();
   }
 
+  // The browser gives a timestamp before repaint. Cap large jumps when a tab resumes.
   function animateFrame(timestamp) {
     const seconds = Math.min(0.05, (timestamp - lastFrameTime) / 1000 || 0);
     lastFrameTime = timestamp;
     elapsedSeconds += seconds;
     for (const character of characters) updateCharacter(character, seconds);
     drawScene();
+    // Queue the next frame only after this update and draw have finished.
     requestAnimationFrame(animateFrame);
   }
 
   addEventListener("resize", resizeOffice);
+  // Pointer motion offsets the backdrop through CSS and leaves tile coordinates unchanged.
   addEventListener("pointermove", (event) => {
     canvas.style.setProperty("--ax", (0.5 - event.clientX / innerWidth) * 20 + "px");
     canvas.style.setProperty("--ay", (0.5 - event.clientY / innerHeight) * 14 + "px");
   });
   resizeOffice();
+  // Reduced-motion mode keeps the initial scene and goal updates without the walking loop.
   if (!matchMedia("(prefers-reduced-motion:reduce)").matches)
     requestAnimationFrame(animateFrame);
   return {
