@@ -9,7 +9,8 @@ import { renderDashboard } from "./dashboard.js";
 import { mountNavigation, updateHeader, tabNames } from "./navigation.js";
 import { renderStats } from "./stats.js";
 import { animateStatus, animateView, initializeEffects, showToast } from "./ui.js";
-import { renderPlan, renderSettings, renderStatus, renderWeek } from "./views.js";
+import { renderSettings } from "./settings.js";
+import { renderPlan, renderStatus, renderWeek } from "./views.js";
 
 // Account-scoped browser storage
 const { userId } = document.body.dataset;
@@ -27,6 +28,8 @@ function readStorage(key) {
 
 let activePlan = null;
 let archivedPlan = null;
+// Demo state lives only in this page and changes only how progress is drawn.
+let demoModeEnabled = false;
 
 // Browsing an archive never replaces the editable active plan.
 function viewedPlan() {
@@ -60,13 +63,20 @@ function save(path, method, data, message, onSuccess) {
       if (activePlan?.id !== planId) return;
       const confirmed = await changePlan(planId, path, method, data);
       activePlan = confirmed?.status === "active" ? confirmed : null;
+      if (!activePlan) {
+        demoModeEnabled = false;
+        if (!archivedPlan && activeView !== "history" && activeView !== "settings") activeView = "dashboard";
+      }
       onSuccess?.(confirmed);
       if (message) showToast(message);
     } catch (error) {
       showToast(error.message);
     } finally {
       queuedEdits--;
-      if (queuedEdits === 0 && !archivedPlan && activeView !== "history") refreshAfterSave();
+      if (queuedEdits === 0) {
+        if (!activePlan) render();
+        else if (!archivedPlan && !["history", "settings"].includes(activeView)) refreshAfterSave();
+      }
     }
   });
   return pending;
@@ -112,16 +122,18 @@ function refreshAfterSave() {
 
 function openPlan(plan) {
   archivedPlan = plan?.status === "archived" ? plan : null;
+  if (archivedPlan || plan?.id !== activePlan?.id) demoModeEnabled = false;
   if (!archivedPlan) activePlan = plan;
+  resetViewState(plan);
+  navigate("dashboard");
+}
+
+// A week index or open arc belongs to the plan it came from.
+function resetViewState(plan) {
   state.weekIndex = plan ? initialWeek(plan) : 0;
   state.monthOffset = 0;
   state.selectedGoalId = "";
   state.openArcs.clear();
-  navigate("dashboard");
-}
-
-function resetPlan() {
-  save("", "DELETE");
 }
 
 function initialWeek(plan) {
@@ -132,16 +144,20 @@ function initialWeek(plan) {
 }
 
 // Navigation and theme controls
-const renderers = { dashboard: renderDashboard, plan: renderPlan, week: renderWeek, stats: renderStats, settings: renderSettings };
+const renderers = { dashboard: renderDashboard, plan: renderPlan, week: renderWeek, stats: renderStats };
 
 function navigate(view) {
+  if (archivedPlan && (view === "history" || view === "settings")) {
+    archivedPlan = null;
+    resetViewState(activePlan);
+  }
   activeView = view;
   window.scrollTo({ top: 0 });
   render();
 }
 
 function updateNavigation() {
-  if (viewedPlan()) updateHeader(header, activeView, viewedPlan());
+  if (viewedPlan()) updateHeader(header, activeView, viewedPlan(), demoModeEnabled);
 }
 addEventListener("resize", updateNavigation);
 
@@ -167,6 +183,24 @@ function render() {
   }
   office.sync();
   const homeLabel = activePlan ? "Back to active plan" : "Back to onboarding";
+  const demoBadge = document.getElementById("demo-indicator");
+  demoBadge.hidden = !demoModeEnabled;
+  if (activeView === "settings") {
+    updateNavigation();
+    renderSettings(container, {
+      activePlan, demoModeEnabled, notify: showToast,
+      setDemoMode(enabled) {
+        demoModeEnabled = Boolean(activePlan && !archivedPlan && enabled);
+        demoBadge.hidden = !demoModeEnabled;
+        updateNavigation();
+      },
+      updateAccountName(name) {
+        document.body.dataset.userName = name;
+        header.querySelector("#profile-panel strong").textContent = name;
+      },
+    });
+    return;
+  }
   if (activeView === "history") {
     updateNavigation();
     pending.then(() => {
@@ -189,7 +223,7 @@ function render() {
     main.querySelector("[data-history]").onclick = () => navigate("history");
   }
   renderers[activeView](container, {
-    plan: currentPlan, state, save, render, navigate, notify: showToast, resetPlan,
+    plan: currentPlan, state, save, render, navigate, notify: showToast, demoModeEnabled,
   });
   updateNavigation();
   if (!archivedPlan && renderStatus(pills, currentPlan)) animateStatus(pills);

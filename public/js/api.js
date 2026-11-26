@@ -1,20 +1,22 @@
 // Send planner requests to Express using the browser's same-origin session cookie.
-async function requestPlan(path, method, data) {
+async function request(path, method, data) {
   const headers = {};
   if (method !== "GET") headers["X-CSRF-Token"] = document.body.dataset.csrfToken;
   if (data !== undefined) headers["Content-Type"] = "application/json";
   let response;
   try {
-    response = await fetch("/api/plans" + path, {
+    response = await fetch("/api" + path, {
       method, headers, credentials: "same-origin", body: JSON.stringify(data),
     });
   } catch {
-    throw new Error("Connection lost. Reload to check your saved plan.");
+    throw new Error("Connection lost. Reload to check your saved changes.");
   }
   const result = await response.json().catch(() => { throw new Error("Unexpected server response. Please reload."); });
   if (!response.ok) throw new Error(result.error || "The request failed. Please reload.");
   return result;
 }
+
+const requestPlan = (path, method, data) => request("/plans" + path, method, data);
 
 // Responses contain confirmed server data. A missing active plan is JSON null.
 export const getActivePlan = () => requestPlan("/active", "GET");
@@ -25,3 +27,7 @@ export const changePlan = (id, path, method, data) =>
 // History reads use the same private session as the active planner.
 export const getHistory = () => requestPlan("/history", "GET");
 export const getPlan = (id) => requestPlan("/" + encodeURIComponent(id), "GET");
+
+// Account requests share the same session and CSRF handling.
+export const getAccount = () => request("/account", "GET");
+export const changeAccount = (path, method, data) => request("/account" + path, method, data);

@@ -72,7 +72,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 // Keep the visible highlight and the accessible current-page state together.
-export function updateHeader(header, activeView, currentPlan) {
+export function updateHeader(header, activeView, currentPlan, demoModeEnabled) {
   const activeButton = header.querySelector(`[data-v="${activeView}"]`);
   if (!header.querySelector("#tabs")) return;
   for (const button of header.querySelectorAll("[data-v]")) {
@@ -86,6 +86,6 @@ export function updateHeader(header, activeView, currentPlan) {
     indicator.style.width = activeButton.offsetWidth + "px";
     indicator.style.transform = `translateX(${activeButton.offsetLeft}px)`;
   }
-  const progress = percentage(finishedWeekCount(currentPlan.weeks), currentPlan.weeks.length);
+  const progress = demoModeEnabled ? 100 : percentage(finishedWeekCount(currentPlan.weeks), currentPlan.weeks.length);
   header.querySelector("#meta").textContent = `${calculateStreak(currentPlan, referenceDate(currentPlan))}-day streak · ${progress}% of plan`;
 }

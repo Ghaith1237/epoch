@@ -5,6 +5,28 @@ export function escapeHtml(value) {
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 }
 
+// Keep destructive actions cancellable with a button or Escape.
+export function confirmDeletion(title, message, actionLabel) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "card deletion-dialog";
+  dialog.setAttribute("aria-labelledby", "deletion-title");
+  dialog.setAttribute("aria-describedby", "deletion-message");
+  dialog.innerHTML = '<h2 id="deletion-title"></h2><p id="deletion-message"></p>' +
+    '<form method="dialog" class="bar"><button class="btn g" value="cancel" autofocus>Cancel</button>' +
+    '<button class="btn danger-button" value="delete"></button></form>';
+  dialog.querySelector("h2").textContent = title;
+  dialog.querySelector("p").textContent = message;
+  dialog.querySelector('[value="delete"]').textContent = actionLabel;
+  document.body.append(dialog);
+  dialog.showModal();
+  return new Promise((resolve) => {
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      resolve(dialog.returnValue === "delete");
+    }, { once: true });
+  });
+}
+
 export function showToast(message) {
   const toast = document.createElement("div");
   toast.className = "ti";

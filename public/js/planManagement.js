@@ -1,6 +1,6 @@
 // Bind the compact Plan editor to targeted server changes.
 import { availableTransfers } from "./weekRules.mjs";
-import { escapeHtml } from "./ui.js";
+import { confirmDeletion, escapeHtml } from "./ui.js";
 
 function nameField(label, name) {
   return `<label>${label}<input name="name" value="${escapeHtml(name)}" maxlength="80" required></label>`;
@@ -22,7 +22,8 @@ export function mountPlanEditor(container, plan, save) {
     <form data-edit="extend"><label>Additional weeks<input name="weeks" type="number" min="1" max="${104-plan.durationWeeks}" required></label>
     <label>New arc name (leave blank to extend the final arc)<input name="arc" maxlength="80"></label><button class="btn" ${plan.durationWeeks === 104 ? "disabled" : ""}>Extend plan</button></form>
     ${choices.length ? `<form data-edit="transfer"><label>Adjust future arcs<select name="choice">${transferOptions.join("")}</select></label><button class="btn">Move boundary week</button></form>` : '<p class="mu">No empty boundary weeks can move between future arcs.</p>'}
-    <button class="btn g" data-archive>Finish and archive plan</button>`;
+    <div class="bar"><button class="btn g" data-archive>Finish and archive plan</button>
+    <button class="btn danger-button" data-delete-plan>Delete Plan</button></div>`;
   container.querySelector("h1").after(editor);
   function bind(type, handler) {
     const form = editor.querySelector(`[data-edit="${type}"]`);
@@ -49,5 +50,14 @@ export function mountPlanEditor(container, plan, save) {
     if (!confirm("Move this plan to History? Your data and progress will be preserved read-only. You can create a new active plan afterward.")) return;
     event.currentTarget.disabled = true;
     save("/archive", "POST", undefined, "Plan archived");
+  };
+  editor.querySelector("[data-delete-plan]").onclick = async (event) => {
+    const button = event.currentTarget;
+    const confirmed = await confirmDeletion('Delete "' + plan.name + '"?',
+      "All associated tasks, hours and progress will be permanently lost. This action cannot be undone.", "Delete Plan");
+    if (!confirmed || !button.isConnected) return;
+    button.disabled = true;
+    await save("", "DELETE", undefined, "Plan deleted");
+    button.disabled = false;
   };
 }

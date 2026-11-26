@@ -24,7 +24,7 @@ For deployment behind one trusted HTTPS reverse proxy that terminates TLS and se
 
 Express generates each plan from validated onboarding settings. The plan includes an owner ID from the signed-in session, goals, arcs, dated weeks, daily tasks and hours, weekly budgets and deliverables, and a finished flag on each week. The browser requests the active plan after sign-in. Each edit sends a specific change to the server, which checks ownership and validation before saving. Refreshing or signing in on another device loads the confirmed plan.
 
-Phase 1–3 browser data stays under its existing keys. Onboarding offers a download of the most recent previous account backup on this origin. Create a new plan to use permanent storage. Export works in Settings. Import is temporarily unavailable because the edit API accepts validated operations rather than uploaded plan documents. Reset requires two clicks and deletes only the signed-in user's active server plan.
+Phase 1–3 browser data stays under its existing keys. Onboarding offers a download of the most recent previous account backup on this origin. Create a new plan to use permanent storage. Export the active plan in Settings, or export an individual archive from History. Backup import is unavailable.
 
 ## Weekly progress
 
@@ -38,7 +38,15 @@ The daily streak counts consecutive assigned dates with at least one currently c
 
 In Plan, open Edit Plan to rename the plan, a goal or an arc. Extensions append weeks to the final arc or to one new named arc. The maximum is 104 weeks. To adjust neighboring future arcs, transfer an empty boundary week. A week with tasks, deliverables, entered hours, a budget or completion credit cannot be moved.
 
-Finish and archive preserves the entire schedule, including unfinished weeks. Confirming this action makes the plan read-only and frees your active-plan slot. Use History in the profile menu, including during onboarding. Archived goal credit, streaks and consistency use the Toronto date of archival. Week retains all original entries, including any future-dated hours. Archived Stats shows hours through archival. Deleting an active plan in Settings is permanent and separate from archival.
+Finish and archive preserves the entire schedule, including unfinished weeks. Confirming this action makes the plan read-only and frees your active-plan slot. Use History in the profile menu, including during onboarding. Archived goal credit, streaks and consistency use the Toronto date of archival. Week retains all original entries, including any future-dated hours. Archived Stats shows hours through archival. To permanently delete a plan, use Delete Plan from Edit Plan or from its History entry and confirm the named plan.
+
+## Account settings and presentation
+
+Settings is available from the profile menu during onboarding and planning. Email changes, password changes and account deletion require the current password. Changing the password signs out every session for the account. Deleting the account permanently removes its active and archived plans.
+
+During account deletion, a private recovery file records the owner's plans until both JSON writes finish. If the account write fails, the server restores the plans. On startup, an interrupted deletion restores missing plans when the account still exists. If the account is gone, both writes committed and the server removes the recovery file.
+
+Demo Mode in Settings fills the active plan's progress indicators for a presentation. The preview ends on refresh, sign-out, archival, opening an archive or active-plan deletion. The server continues to use the actual completion data.
 
 ## Project conventions
 

@@ -955,7 +955,59 @@ body:has(#profile-button) > .sign-out { display: none; }
 .plan-editor summary { cursor: pointer; font-weight: 600; }
 .plan-editor form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 14px 0; }
 .plan-editor label { display: grid; gap: 4px; max-width: 100%; }
-#top.without-plan #tabs, #top.without-plan #meta,
-#top.without-plan [data-settings] { display: none; }
+#top.without-plan #tabs, #top.without-plan #meta { display: none; }
 #top.without-plan #th { margin-inline-start: auto; }
 .archive-banner { flex-wrap: wrap; }
+
+/* Account settings and presentation controls */
+.settings-section {
+  max-width: 640px;
+}
+.settings-section form {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--ln);
+  padding: 14px 0;
+}
+.settings-section label:has(input:not([type="checkbox"])) {
+  display: grid;
+  gap: 4px;
+}
+.settings-section button {
+  justify-self: start;
+}
+.settings-status {
+  margin: 0;
+}
+.settings-status:empty,
+.settings-section [data-demo-help]:empty {
+  display: none;
+}
+.demo-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+#demo-indicator {
+  width: fit-content;
+  margin: 12px auto 0;
+  padding: 5px 12px;
+  background: var(--sf);
+  border: 1px solid var(--ln);
+  border-radius: 99px;
+}
+
+/* Permanent deletion confirmation */
+.btn.danger-button,
+.danger-section {
+  border: 1px solid var(--hot);
+}
+.deletion-dialog {
+  width: min(450px, calc(100% - 32px));
+  margin: auto;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--bg) 92%, var(--ink));
+}
+.deletion-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}

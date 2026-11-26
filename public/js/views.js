@@ -1,6 +1,6 @@
 // Render the existing planner tabs using a flat array of dated weeks.
 import { displayDate, todayDate } from "./dates.mjs";
-import { downloadBackup, getToday, weekIndexForDate } from "./planner.js";
+import { getToday, weekIndexForDate } from "./planner.js";
 import { percentage, finishedWeekCount, goalHasCredit } from "./progress.js";
 import { hoursOverBudget, renderDayHours, renderWeekBudget } from "./stats.js";
 import { createTaskController, taskEditor, taskRows } from "./tasks.js";
@@ -22,12 +22,15 @@ function weekSegments(weeks, credited, currentWeek, label, color = "var(--ac)") 
 }
 
 // Plan overview, week links and inline goal/arc notes
-export function renderPlan(container, { plan, state, save, navigate, notify }) {
+export function renderPlan(container, { plan, state, save, navigate, notify, demoModeEnabled }) {
   const today = referenceDate(plan);
   const currentWeek = plan.weeks[weekIndexForDate(plan, today)];
+  // Apply the preview to display values only. Real counts and credit rules stay intact.
   const finished = finishedWeekCount(plan.weeks);
+  const planCredits = plan.weeks.map((week) => demoModeEnabled || week.completed);
+  const planProgress = demoModeEnabled ? 100 : percentage(finished, plan.weeks.length);
   const goalRows = plan.goals.map((goal) => {
-    const credits = plan.weeks.map((week) => goalHasCredit(week, goal.id, today));
+    const credits = plan.weeks.map((week) => demoModeEnabled || goalHasCredit(week, goal.id, today));
     const progress = percentage(credits.filter(Boolean).length, plan.weeks.length);
     return `<div class="goal">
       <span class="gn" contenteditable="plaintext-only" aria-label="Goal name" data-goal="${goal.id}"
@@ -39,9 +42,11 @@ export function renderPlan(container, { plan, state, save, navigate, notify }) {
   const arcCards = [];
   for (const arc of plan.arcs) {
     const weeks = plan.weeks.filter((week) => week.arcId === arc.id);
+    const arcProgress = demoModeEnabled ? 100 : percentage(finishedWeekCount(weeks), weeks.length);
+    const arcCredits = weeks.map((week) => demoModeEnabled || week.completed);
     const links = [];
     for (const week of weeks) {
-      const progress = week.completed ? 100 : 0;
+      const progress = demoModeEnabled || week.completed ? 100 : 0;
       const isCurrent = week === currentWeek;
       links.push(`<button class="mt ${isCurrent ? "cur" : ""}" data-week="${week.number - 1}">
         <b>Week ${week.number}</b><span class="mu">${displayDate(week.startDate, monthDay)}</span><i style="--p:${progress}%"></i>
@@ -49,9 +54,9 @@ export function renderPlan(container, { plan, state, save, navigate, notify }) {
     }
     const open = state.openArcs.get(arc.id) ?? currentWeek?.arcId === arc.id;
     arcCards.push(`<div class="arc ${open ? "open" : ""}" data-arc="${arc.id}">
-      <button class="ah" aria-expanded="${open}"><b>${escapeHtml(arc.name)}</b><span>${percentage(finishedWeekCount(weeks), weeks.length)}%</span>
+      <button class="ah" aria-expanded="${open}"><b>${escapeHtml(arc.name)}</b><span>${arcProgress}%</span>
       <svg class="chev" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l5 5 5-5"/></svg></button>
-      <div class="ab"><div>${weekSegments(weeks, weeks.map((week) => week.completed), currentWeek, arc.name)}<input class="af" aria-label="Arc focus" value="${escapeHtml(arc.focus)}"
+      <div class="ab"><div>${weekSegments(weeks, arcCredits, currentWeek, arc.name)}<input class="af" aria-label="Arc focus" value="${escapeHtml(arc.focus)}"
         placeholder="What should you focus on in this arc?" style="margin:0 20px 12px;width:calc(100% - 40px)">
         <div class="mg">${links.join("")}</div></div></div>
     </div>`);
@@ -65,8 +70,8 @@ export function renderPlan(container, { plan, state, save, navigate, notify }) {
   }
   container.innerHTML = `
     <h1 class="hero">${escapeHtml(plan.name)}</h1><p class="mu">${position}</p>
-    <p>${finished} of ${plan.weeks.length} weeks finished · ${percentage(finished, plan.weeks.length)}%</p>
-    ${weekSegments(plan.weeks, plan.weeks.map((week) => week.completed), currentWeek, "Plan")}
+    <p>${finished} of ${plan.weeks.length} weeks finished · ${planProgress}%</p>
+    ${weekSegments(plan.weeks, planCredits, currentWeek, "Plan")}
     <h2>Goals</h2><p class="mu">Each segment is a week. Complete all its assigned items to earn goal credit.</p>${goalRows.join("")}
     <h2>Arcs</h2>${arcCards.join("")}`;
 
@@ -205,28 +210,6 @@ export function renderWeek(container, context) {
     save("/budget", "PATCH", { weekId: week.id, hours: plan.weeks[index - 1].hoursBudget }, "Copied from last week");
   };
   bindTaskCards(container, week, week.days, context);
-}
-
-export function renderSettings(container, { plan, notify, resetPlan }) {
-  container.innerHTML = `<h1 class="hero">Settings</h1>
-    <p class="mu" style="max-width:52ch">Your plan is saved to your account. Export a JSON copy for your records. Backup import is temporarily unavailable.</p>
-    <div class="bar"><button class="btn" id="ex">Export backup</button><button class="btn g" id="rs">Delete active plan</button></div>`;
-  container.querySelector("#ex").onclick = () => {
-    downloadBackup(JSON.stringify(plan, null, 2));
-    notify("Backup exported");
-  };
-  const reset = container.querySelector("#rs");
-  if (plan.status === "archived") { reset.remove(); return; }
-  let resetPending = false;
-  reset.onclick = () => {
-    if (resetPending) return resetPlan();
-    resetPending = true;
-    reset.textContent = "Confirm permanent deletion · cannot be undone";
-    setTimeout(() => {
-      resetPending = false;
-      reset.textContent = "Delete active plan";
-    }, 4000);
-  };
 }
 
 // Office status follows today's recorded hours and completed daily tasks.
