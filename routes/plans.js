@@ -54,6 +54,10 @@ function ownedPlan(operation) {
   };
 }
 
+router.post("/:planId/weeks/:weekId/finish", ownedPlan((plan, request) =>
+  changes.setWeekCompletion(plan, request.params.weekId, true, request.body)));
+router.post("/:planId/weeks/:weekId/reopen", ownedPlan((plan, request) =>
+  changes.setWeekCompletion(plan, request.params.weekId, false, request.body)));
 router.get("/:planId", ownedPlan());
 router.delete("/:planId", ownedPlan((plan, request, plans) => plans.splice(plans.indexOf(plan), 1)));
 router.post("/:planId/tasks", ownedPlan((plan, request) => changes.addTask(plan, request.body)));

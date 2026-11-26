@@ -1,6 +1,6 @@
 // Validate specific changes against records inside one already authorized plan.
 const { randomUUID } = require("node:crypto");
-const { todayDate } = require("../public/js/dates.mjs");
+const { finishBlockReason } = require("../public/js/weekRules.mjs");
 
 // Request validation
 function reject(message, status = 400) {
@@ -39,18 +39,48 @@ function findDay(plan, date) {
 }
 
 // Task and deliverable placement
+function requireOpenWeek(week) {
+  if (week.completed) reject("Reopen this week before changing its tasks.", 409);
+}
+
+// Always check the stored week. Neither ownership nor eligibility comes from the client.
+function setWeekCompletion(plan, weekId, completed, body) {
+  if (body !== undefined && (body === null || Array.isArray(body) || typeof body !== "object" || Object.keys(body).length))
+    reject("This action does not accept planner fields.");
+  const week = findRecord(plan.weeks, weekId);
+  if (completed) {
+    const reason = finishBlockReason(week);
+    if (reason) reject(reason, 409);
+  }
+  week.completed = completed;
+}
+
 function targetList(plan, body) {
   if (Object.hasOwn(body, "date") === Object.hasOwn(body, "weekId"))
     reject("Specify one day or deliverable week.");
-  if (Object.hasOwn(body, "date")) return findDay(plan, body.date).tasks;
-  return findRecord(plan.weeks, body.weekId).deliverables;
+  if (Object.hasOwn(body, "date")) {
+    for (const week of plan.weeks) {
+      const day = week.days.find((entry) => entry.date === body.date);
+      if (day) {
+        requireOpenWeek(week);
+        return day.tasks;
+      }
+    }
+    reject("Choose a day in this plan.");
+  }
+  const week = findRecord(plan.weeks, body.weekId);
+  requireOpenWeek(week);
+  return week.deliverables;
 }
 
 function findTaskList(plan, id) {
   for (const week of plan.weeks) {
     const lists = [week.deliverables, ...week.days.map((day) => day.tasks)];
     for (const list of lists) {
-      if (list.some((task) => task.id === id)) return list;
+      if (list.some((task) => task.id === id)) {
+        requireOpenWeek(week);
+        return list;
+      }
     }
   }
   reject("Task not found.", 404);
@@ -75,10 +105,6 @@ function changeTask(plan, id, body) {
   if ("text" in body) task.text = validText(body.text, 500);
   if ("done" in body) {
     if (typeof body.done !== "boolean") reject("Completion must be true or false.");
-    if (body.done && !task.done) {
-      const date = todayDate();
-      plan.activity[date] = (plan.activity[date] || 0) + 1;
-    }
     task.done = body.done;
   }
   if ("date" in body || "weekId" in body) {
@@ -122,4 +148,4 @@ function updateFocus(plan, body) {
   findRecord(plan.arcs, body.arcId).focus = body.focus;
 }
 
-module.exports = { reject, fields, addTask, changeTask, deleteTask, updateHours, updateBudget, renameGoal, updateFocus };
+module.exports = { setWeekCompletion, reject, fields, addTask, changeTask, deleteTask, updateHours, updateBudget, renameGoal, updateFocus };

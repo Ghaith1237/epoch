@@ -63,13 +63,13 @@ function generatePlan(settings, ownerId) {
       weeks.push({
         id: randomUUID(), number: weeks.length + 1, arcId: arc.id,
         startDate: weekStart, endDate: days[6].date,
-        hoursBudget: 0, deliverables: [], days,
+        completed: false, hoursBudget: 0, deliverables: [], days,
       });
     }
   }
   return {
     version: 2, id: randomUUID(), ownerId, name: settings.name.trim(), status: "active",
-    startDate, durationWeeks, goals, arcs, weeks, activity: {},
+    startDate, durationWeeks, goals, arcs, weeks,
   };
 }
 
