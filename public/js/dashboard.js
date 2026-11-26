@@ -1,7 +1,8 @@
 // Render today's portion of the signed-in user's plan using the shared Week controls.
 import { differenceInDays, displayDate, todayDate } from "./dates.mjs";
 import { getToday } from "./planner.js";
-import { calculateStreak } from "./progress.js";
+import { referenceDate } from "./weekRules.mjs";
+import { percentage, finishedWeekCount, calculateStreak } from "./progress.js";
 import { renderDayHours } from "./stats.js";
 import { taskEditor, taskRows } from "./tasks.js";
 import { escapeHtml } from "./ui.js";
@@ -15,6 +16,13 @@ export function remainingPlanDays(start, end, today) {
 
 export function renderDashboard(container, context) {
   const { plan, state } = context;
+  if (plan.status === "archived") {
+    const finished = finishedWeekCount(plan.weeks);
+    container.innerHTML = `<h1 class="hero">${escapeHtml(plan.name)}</h1>
+      <p>${displayDate(plan.startDate)} – ${displayDate(plan.weeks.at(-1).endDate)}</p>
+      <p class="card">Archived ${displayDate(referenceDate(plan))} · ${finished} of ${plan.weeks.length} weeks finished · ${percentage(finished, plan.weeks.length)}%</p>`;
+    return;
+  }
   const today = todayDate();
   const { week, day } = getToday(plan);
   const end = plan.weeks.at(-1).endDate;

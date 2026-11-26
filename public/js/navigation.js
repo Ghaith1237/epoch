@@ -1,4 +1,5 @@
 // Mount the planner header and keep its tab, profile and theme controls in sync.
+import { referenceDate } from "./weekRules.mjs";
 import { calculateStreak, percentage, finishedWeekCount } from "./progress.js";
 
 export const tabNames = ["dashboard", "plan", "week", "stats"];
@@ -14,7 +15,7 @@ export function mountNavigation(header, navigate, themeStorageKey, office) {
     </nav><span class="meta" id="meta"></span><button class="ib" id="th" aria-label="Switch theme"></button>
     <div class="profile"><button class="ib" id="profile-button" aria-label="Profile" aria-expanded="false" aria-controls="profile-panel">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
-      <div id="profile-panel" hidden><strong></strong><button type="button" data-settings>Settings</button>
+      <div id="profile-panel" hidden><strong></strong><button type="button" data-settings>Settings</button><button type="button" data-history>History</button>
       <button type="submit" form="logout-form">Log out</button></div></div>`;
   for (const button of header.querySelectorAll("[data-v]")) {
     button.onclick = () => navigate(button.dataset.v);
@@ -27,6 +28,11 @@ export function mountNavigation(header, navigate, themeStorageKey, office) {
     showProfile(false);
     profileButton.focus();
     navigate("settings");
+  };
+  panel.querySelector("[data-history]").onclick = () => {
+    showProfile(false);
+    profileButton.focus();
+    navigate("history");
   };
   panel.querySelector("[type=submit]").onclick = () => showProfile(false);
 
@@ -81,5 +87,5 @@ export function updateHeader(header, activeView, currentPlan) {
     indicator.style.transform = `translateX(${activeButton.offsetLeft}px)`;
   }
   const progress = percentage(finishedWeekCount(currentPlan.weeks), currentPlan.weeks.length);
-  header.querySelector("#meta").textContent = `${calculateStreak(currentPlan)}-day streak · ${progress}% of plan`;
+  header.querySelector("#meta").textContent = `${calculateStreak(currentPlan, referenceDate(currentPlan))}-day streak · ${progress}% of plan`;
 }

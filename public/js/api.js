@@ -21,3 +21,7 @@ export const getActivePlan = () => requestPlan("/active", "GET");
 export const createPlan = (settings) => requestPlan("", "POST", settings);
 export const changePlan = (id, path, method, data) =>
   requestPlan("/" + encodeURIComponent(id) + path, method, data);
+
+// History reads use the same private session as the active planner.
+export const getHistory = () => requestPlan("/history", "GET");
+export const getPlan = (id) => requestPlan("/" + encodeURIComponent(id), "GET");

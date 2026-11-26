@@ -34,6 +34,12 @@ Plan and arc percentages count explicitly finished weeks. A goal earns a segment
 
 The daily streak counts consecutive assigned dates with at least one currently checked daily task. Yesterday's streak stays visible until today ends. Unchecking or deleting the only completed task for a date removes that day from the streak.
 
+## Managing plans and History
+
+In Plan, open Edit Plan to rename the plan, a goal or an arc. Extensions append weeks to the final arc or to one new named arc. The maximum is 104 weeks. To adjust neighboring future arcs, transfer an empty boundary week. A week with tasks, deliverables, entered hours, a budget or completion credit cannot be moved.
+
+Finish and archive preserves the entire schedule, including unfinished weeks. Confirming this action makes the plan read-only and frees your active-plan slot. Use History in the profile menu, including during onboarding. Archived goal credit, streaks and consistency use the Toronto date of archival. Week retains all original entries, including any future-dated hours. Archived Stats shows hours through archival. Deleting an active plan in Settings is permanent and separate from archival.
+
 ## Project conventions
 
 Keep each file focused and give major sections short comments, including labeled CSS sections. Use descriptive names and straightforward control flow. Explain the reasoning behind validation, security, data handling, and algorithms where the code alone leaves it unclear. Improve inherited names and module boundaries when working on the relevant feature. Preserve the existing planner behavior and visual design.

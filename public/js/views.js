@@ -4,7 +4,8 @@ import { downloadBackup, getToday, weekIndexForDate } from "./planner.js";
 import { percentage, finishedWeekCount, goalHasCredit } from "./progress.js";
 import { hoursOverBudget, renderDayHours, renderWeekBudget } from "./stats.js";
 import { createTaskController, taskEditor, taskRows } from "./tasks.js";
-import { finishBlockReason, planningDate } from "./weekRules.mjs";
+import { finishBlockReason, referenceDate } from "./weekRules.mjs";
+import { mountPlanEditor } from "./planManagement.js";
 import { animateCompletion, escapeHtml } from "./ui.js";
 
 const monthDay = { month: "short", day: "numeric" };
@@ -22,7 +23,7 @@ function weekSegments(weeks, credited, currentWeek, label, color = "var(--ac)") 
 
 // Plan overview, week links and inline goal/arc notes
 export function renderPlan(container, { plan, state, save, navigate, notify }) {
-  const today = planningDate();
+  const today = referenceDate(plan);
   const currentWeek = plan.weeks[weekIndexForDate(plan, today)];
   const finished = finishedWeekCount(plan.weeks);
   const goalRows = plan.goals.map((goal) => {
@@ -76,6 +77,12 @@ export function renderPlan(container, { plan, state, save, navigate, notify }) {
     };
   }
 
+  if (plan.status === "active") mountPlanEditor(container, plan, save);
+  else {
+    for (const field of container.querySelectorAll("[contenteditable]")) field.contentEditable = "false";
+    for (const input of container.querySelectorAll(".af")) input.readOnly = true;
+  }
+
   for (const field of container.querySelectorAll("[data-goal]")) {
     field.onblur = () => {
       const goal = plan.goals.find((entry) => entry.id === field.dataset.goal);
@@ -107,7 +114,7 @@ export function renderPlan(container, { plan, state, save, navigate, notify }) {
 // Week and Dashboard share the same task cards and hour inputs.
 function dailyCard(day, context, title, subtitle = "") {
   const { plan, state } = context;
-  return `<div class="day ${day.date === todayDate() ? "today" : ""}" data-day="${day.date}">
+  return `<div class="day ${day.date === (plan.status === "archived" ? referenceDate(plan) : todayDate()) ? "today" : ""}" data-day="${day.date}">
     <div><div class="dn">${title}</div>${subtitle ? `<div class="mu">${subtitle}</div>` : ""}</div>
     ${renderDayHours(day, plan.goals)}${taskEditor(plan.goals, state.selectedGoalId)}
     <div class="dl">${taskRows(day.tasks, plan.goals)}</div>
@@ -151,7 +158,7 @@ export function renderWeek(container, context) {
   const index = state.weekIndex;
   const week = plan.weeks[index];
   const arc = plan.arcs.find((entry) => entry.id === week.arcId);
-  const todayIndex = weekIndexForDate(plan);
+  const todayIndex = weekIndexForDate(plan, referenceDate(plan));
   const cards = week.days.map((day) => dailyCard(day, context,
     displayDate(day.date, { weekday: "short" }), displayDate(day.date, monthDay)));
   const daily = week.days.flatMap((day) => day.tasks);
@@ -162,7 +169,7 @@ export function renderWeek(container, context) {
     <p class="mu">${displayDate(week.startDate, monthDay)} to ${displayDate(week.endDate, monthDay)} · ${week.completed ? "Finished week" : "Unfinished week"}</p>
     <div class="bar">
       <button class="btn g" id="pv" ${index === 0 ? "disabled" : ""}>Previous</button>
-      <button class="btn g" id="nw" ${todayIndex < 0 ? "disabled" : ""}>This week</button>
+      <button class="btn g" id="nw" ${todayIndex < 0 ? "disabled" : ""}>${plan.status === "archived" ? "Archive week" : "This week"}</button>
       <button class="btn g" id="nx" ${index === plan.weeks.length - 1 ? "disabled" : ""}>Next</button>
     </div>
     <section class="card"><p>Daily tasks: ${daily.filter((task) => task.done).length}/${daily.length} · Weekly deliverables: ${week.deliverables.filter((task) => task.done).length}/${week.deliverables.length}</p>
@@ -184,6 +191,13 @@ export function renderWeek(container, context) {
       render();
     };
   }
+  if (plan.status === "archived") {
+    completionButton.nextElementSibling?.remove();
+    for (const element of container.querySelectorAll(".add, #cp, #week-completion")) element.remove();
+    for (const input of container.querySelectorAll("input, .task button")) input.disabled = true;
+    for (const row of container.querySelectorAll(".task")) row.draggable = false;
+    return;
+  }
   container.querySelector("#tot").onchange = (event) => {
     save("/budget", "PATCH", { weekId: week.id, hours: Number(event.target.value) });
   };
@@ -196,20 +210,21 @@ export function renderWeek(container, context) {
 export function renderSettings(container, { plan, notify, resetPlan }) {
   container.innerHTML = `<h1 class="hero">Settings</h1>
     <p class="mu" style="max-width:52ch">Your plan is saved to your account. Export a JSON copy for your records. Backup import is temporarily unavailable.</p>
-    <div class="bar"><button class="btn" id="ex">Export backup</button><button class="btn g" id="rs">Reset plan</button></div>`;
+    <div class="bar"><button class="btn" id="ex">Export backup</button><button class="btn g" id="rs">Delete active plan</button></div>`;
   container.querySelector("#ex").onclick = () => {
     downloadBackup(JSON.stringify(plan, null, 2));
     notify("Backup exported");
   };
   const reset = container.querySelector("#rs");
+  if (plan.status === "archived") { reset.remove(); return; }
   let resetPending = false;
   reset.onclick = () => {
     if (resetPending) return resetPlan();
     resetPending = true;
-    reset.textContent = "Tap again to delete this plan";
+    reset.textContent = "Confirm permanent deletion · cannot be undone";
     setTimeout(() => {
       resetPending = false;
-      reset.textContent = "Reset plan";
+      reset.textContent = "Delete active plan";
     }, 4000);
   };
 }

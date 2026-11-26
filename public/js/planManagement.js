@@ -1,0 +1,53 @@
+// Bind the compact Plan editor to targeted server changes.
+import { availableTransfers } from "./weekRules.mjs";
+import { escapeHtml } from "./ui.js";
+
+function nameField(label, name) {
+  return `<label>${label}<input name="name" value="${escapeHtml(name)}" maxlength="80" required></label>`;
+}
+
+export function mountPlanEditor(container, plan, save) {
+  const editor = document.createElement("details");
+  editor.className = "card plan-editor";
+  const choices = availableTransfers(plan);
+  const transferOptions = choices.map((choice, index) => {
+    const week = plan.weeks.find((entry) => entry.id === choice.weekId);
+    const arc = plan.arcs.find((entry) => entry.id === choice.destinationId);
+    return `<option value="${index}">Week ${week.number} → ${escapeHtml(arc.name)}</option>`;
+  });
+  editor.innerHTML = `<summary>Edit Plan</summary>
+    <form data-edit="plan">${nameField("Plan name", plan.name)}<button class="btn">Save name</button></form>
+    <form data-edit="goal"><label>Goal<select name="record"></select></label>${nameField("Goal name", plan.goals[0].name)}<button class="btn">Rename goal</button></form>
+    <form data-edit="arc"><label>Arc<select name="record"></select></label>${nameField("Arc name", plan.arcs[0].name)}<button class="btn">Rename arc</button></form>
+    <form data-edit="extend"><label>Additional weeks<input name="weeks" type="number" min="1" max="${104-plan.durationWeeks}" required></label>
+    <label>New arc name (leave blank to extend the final arc)<input name="arc" maxlength="80"></label><button class="btn" ${plan.durationWeeks === 104 ? "disabled" : ""}>Extend plan</button></form>
+    ${choices.length ? `<form data-edit="transfer"><label>Adjust future arcs<select name="choice">${transferOptions.join("")}</select></label><button class="btn">Move boundary week</button></form>` : '<p class="mu">No empty boundary weeks can move between future arcs.</p>'}
+    <button class="btn g" data-archive>Finish and archive plan</button>`;
+  container.querySelector("h1").after(editor);
+  function bind(type, handler) {
+    const form = editor.querySelector(`[data-edit="${type}"]`);
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      form.querySelector("button").disabled = true;
+      handler(form.elements);
+    };
+  }
+  bind("plan", (inputs) => save("", "PATCH", { name: inputs.name.value }, "Plan renamed"));
+  for (const [type, records] of [["goal", plan.goals], ["arc", plan.arcs]]) {
+    const inputs = editor.querySelector(`[data-edit="${type}"]`).elements;
+    for (const record of records) inputs.record.add(new Option(record.name, record.id));
+    inputs.record.onchange = () => { inputs.name.value = records[inputs.record.selectedIndex].name; };
+    bind(type, () => save("/" + type, "PATCH", { [type + "Id"]: inputs.record.value, name: inputs.name.value }, "Name saved"));
+  }
+  bind("extend", (inputs) => {
+    const body = { weeks: inputs.weeks.valueAsNumber };
+    if (inputs.arc.value.trim()) body.newArcName = inputs.arc.value.trim();
+    save("/extend", "POST", body, "Plan extended");
+  });
+  if (choices.length) bind("transfer", (inputs) => save("/transfer", "PATCH", choices[inputs.choice.value], "Arc durations updated"));
+  editor.querySelector("[data-archive]").onclick = (event) => {
+    if (!confirm("Move this plan to History? Your data and progress will be preserved read-only. You can create a new active plan afterward.")) return;
+    event.currentTarget.disabled = true;
+    save("/archive", "POST", undefined, "Plan archived");
+  };
+}

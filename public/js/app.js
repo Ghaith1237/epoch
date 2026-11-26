@@ -1,6 +1,7 @@
 // Coordinate the signed-in planner, onboarding, storage and office.
 import { getActivePlan, changePlan } from "./api.js";
-import { todayDate } from "./dates.mjs";
+import { referenceDate } from "./weekRules.mjs";
+import { renderHistory } from "./history.js";
 import { createOffice } from "./office.js";
 import { renderOnboarding } from "./onboarding.js";
 import { getToday, weekIndexForDate } from "./planner.js";
@@ -24,7 +25,13 @@ function readStorage(key) {
   catch { return null; }
 }
 
-let currentPlan = null;
+let activePlan = null;
+let archivedPlan = null;
+
+// Browsing an archive never replaces the editable active plan.
+function viewedPlan() {
+  return archivedPlan || activePlan;
+}
 let activeView = "dashboard";
 const state = {
   weekIndex: 0, monthOffset: 0, selectedGoalId: "", openArcs: new Map(),
@@ -35,8 +42,9 @@ if (savedTheme) document.documentElement.dataset.theme = savedTheme;
 initializeEffects();
 
 const office = createOffice(document.getElementById("arena"), () => {
+  const currentPlan = viewedPlan();
   if (!currentPlan) return [];
-  const { day } = getToday(currentPlan);
+  const day = archivedPlan ? null : getToday(currentPlan).day;
   return currentPlan.goals.map((goal) => ({ ...goal, hours: day?.hours[goal.id] || 0 }));
 });
 
@@ -44,19 +52,21 @@ const office = createOffice(document.getElementById("arena"), () => {
 let pending = Promise.resolve();
 let queuedEdits = 0;
 function save(path, method, data, message, onSuccess) {
-  const planId = currentPlan.id;
+  if (archivedPlan || !activePlan) return Promise.resolve();
+  const planId = activePlan.id;
   queuedEdits++;
   pending = pending.then(async () => {
     try {
-      if (currentPlan?.id !== planId) return;
-      currentPlan = await changePlan(planId, path, method, data);
-      onSuccess?.(currentPlan);
+      if (activePlan?.id !== planId) return;
+      const confirmed = await changePlan(planId, path, method, data);
+      activePlan = confirmed?.status === "active" ? confirmed : null;
+      onSuccess?.(confirmed);
       if (message) showToast(message);
     } catch (error) {
       showToast(error.message);
     } finally {
       queuedEdits--;
-      if (queuedEdits === 0) refreshAfterSave();
+      if (queuedEdits === 0 && !archivedPlan && activeView !== "history") refreshAfterSave();
     }
   });
   return pending;
@@ -69,7 +79,7 @@ function refreshAfterSave() {
   const focused = document.activeElement;
   const otherControls = "select, [contenteditable], input:not(.add input)";
   const focusIndex = Array.from(main.querySelectorAll(otherControls)).indexOf(focused);
-  if (currentPlan && focusIndex >= 0 &&
+  if (activePlan && focusIndex >= 0 &&
       (focused.isContentEditable || (focused.matches("input") && focused.value !== focused.defaultValue))) {
     focused.addEventListener("blur", () => {
       setTimeout(() => {
@@ -77,7 +87,7 @@ function refreshAfterSave() {
       }, 0);
     }, { once: true });
     updateNavigation();
-    renderStatus(pills, currentPlan);
+    renderStatus(pills, activePlan);
     office.sync();
     return;
   }
@@ -101,8 +111,9 @@ function refreshAfterSave() {
 }
 
 function openPlan(plan) {
-  currentPlan = plan;
-  state.weekIndex = initialWeek();
+  archivedPlan = plan?.status === "archived" ? plan : null;
+  if (!archivedPlan) activePlan = plan;
+  state.weekIndex = plan ? initialWeek(plan) : 0;
   state.monthOffset = 0;
   state.selectedGoalId = "";
   state.openArcs.clear();
@@ -113,10 +124,11 @@ function resetPlan() {
   save("", "DELETE");
 }
 
-function initialWeek() {
-  const index = weekIndexForDate(currentPlan);
+function initialWeek(plan) {
+  const date = referenceDate(plan);
+  const index = weekIndexForDate(plan, date);
   if (index >= 0) return index;
-  return todayDate() < currentPlan.startDate ? 0 : currentPlan.weeks.length - 1;
+  return date < plan.startDate ? 0 : plan.weeks.length - 1;
 }
 
 // Navigation and theme controls
@@ -129,38 +141,58 @@ function navigate(view) {
 }
 
 function updateNavigation() {
-  if (currentPlan) updateHeader(header, activeView, currentPlan);
+  if (viewedPlan()) updateHeader(header, activeView, viewedPlan());
 }
 addEventListener("resize", updateNavigation);
 
 addEventListener("keydown", (event) => {
-  if (!currentPlan || event.metaKey || event.ctrlKey || event.altKey ||
+  if (!viewedPlan() || event.metaKey || event.ctrlKey || event.altKey ||
       event.target.closest?.("input,select,textarea,[contenteditable]")) return;
   if (/^[1-4]$/.test(event.key)) navigate(tabNames[Number(event.key) - 1]);
 });
 
 // Render onboarding or the selected planner view.
 function render() {
-  if (!currentPlan) {
-    header.replaceChildren();
+  const currentPlan = viewedPlan();
+  if (!header.querySelector("#profile-button") || Boolean(header.querySelector("#tabs")) !== Boolean(currentPlan)) {
+    mountNavigation(header, navigate, themeStorageKey, office);
+    if (!currentPlan) header.querySelector("#tabs").remove();
+    header.classList.toggle("without-plan", !currentPlan);
+  }
+  main.innerHTML = '<div class="v"></div>';
+  const container = main.firstElementChild;
+  if (!currentPlan || archivedPlan || activeView === "history") {
     pills.replaceChildren();
     delete pills.dataset.status;
-    office.sync();
-    renderOnboarding(main, {
+  }
+  office.sync();
+  const homeLabel = activePlan ? "Back to active plan" : "Back to onboarding";
+  if (activeView === "history") {
+    updateNavigation();
+    pending.then(() => {
+      if (container.isConnected) renderHistory(container, openPlan, () => openPlan(activePlan),
+        activePlan ? "Back to active plan" : "Back to onboarding", showToast);
+    });
+    return;
+  }
+  if (!currentPlan) {
+    renderOnboarding(container, {
       legacyBackup: readStorage(planStorageKey) || readStorage(legacyStorageKey),
       onPlan: openPlan,
     });
     return;
   }
-  if (!header.querySelector("#tabs")) mountNavigation(header, navigate, themeStorageKey, office);
-  main.innerHTML = '<div class="v"></div>';
-  const container = main.firstElementChild;
+  if (archivedPlan) {
+    container.insertAdjacentHTML("beforebegin", `<div class="bar archive-banner"><b>Archived · Read-only</b>
+      <button class="btn g" data-home>${homeLabel}</button><button class="btn g" data-history>Back to History</button></div>`);
+    main.querySelector("[data-home]").onclick = () => openPlan(activePlan);
+    main.querySelector("[data-history]").onclick = () => navigate("history");
+  }
   renderers[activeView](container, {
     plan: currentPlan, state, save, render, navigate, notify: showToast, resetPlan,
   });
   updateNavigation();
-  if (renderStatus(pills, currentPlan)) animateStatus(pills);
-  office.sync();
+  if (!archivedPlan && renderStatus(pills, currentPlan)) animateStatus(pills);
   animateView(container);
 }
 

@@ -1,4 +1,5 @@
 // Numeric hour totals, budget feedback and calendar-month statistics.
+import { referenceDate } from "./weekRules.mjs";
 import { monthlyConsistency, percentage } from "./progress.js";
 import { displayDate } from "./dates.mjs";
 import { escapeHtml } from "./ui.js";
@@ -62,7 +63,7 @@ export function renderWeekBudget(week, goals, firstWeek) {
   </div>`;
 }
 
-export function getMonthlyHours(plan, monthKey) {
+export function getMonthlyHours(plan, monthKey, throughDate) {
   const goalTotals = new Map(plan.goals.map((goal) => [goal.id, 0]));
   const dayTotals = new Map();
   let total = 0;
@@ -70,7 +71,7 @@ export function getMonthlyHours(plan, monthKey) {
   // Group real dated entries, even when a plan week straddles two months.
   for (const week of plan.weeks) {
     for (const day of week.days) {
-      if (!day.date.startsWith(monthKey + "-")) continue;
+      if (!day.date.startsWith(monthKey + "-") || (throughDate && day.date > throughDate)) continue;
       const dayHours = sumHours(day.hours);
       dayTotals.set(Number(day.date.slice(-2)), dayHours);
       total += dayHours;
@@ -83,16 +84,20 @@ export function getMonthlyHours(plan, monthKey) {
 }
 
 export function renderStats(container, { plan, state, render }) {
-  const month = new Date();
+  const reference = referenceDate(plan);
+  const lastMonth = reference < plan.weeks.at(-1).endDate ? reference : plan.weeks.at(-1).endDate;
+  const archived = plan.status === "archived";
+  const month = archived ? new Date(lastMonth.slice(0, 7) + "-01T12:00:00") : new Date();
   month.setDate(1);
   month.setMonth(month.getMonth() + state.monthOffset);
   const year = month.getFullYear();
   const monthNumber = month.getMonth() + 1;
   const monthKey = `${year}-${String(monthNumber).padStart(2, "0")}`;
   const monthLabel = displayDate(monthKey + "-01", { month: "long", year: "numeric" });
-  const daysInMonth = new Date(year, monthNumber, 0).getDate();
-  const { goalTotals, dayTotals, total } = getMonthlyHours(plan, monthKey);
-  const consistency = monthlyConsistency(plan.weeks, monthKey);
+  let daysInMonth = new Date(year, monthNumber, 0).getDate();
+  if (archived && monthKey === lastMonth.slice(0, 7)) daysInMonth = Number(lastMonth.slice(-2));
+  const { goalTotals, dayTotals, total } = getMonthlyHours(plan, monthKey, archived ? reference : undefined);
+  const consistency = monthlyConsistency(plan.weeks, monthKey, reference);
   const summary = consistency.elapsed
     ? `${consistency.finished} of ${consistency.elapsed} elapsed weeks finished · ${percentage(consistency.finished, consistency.elapsed)}%`
     : "No elapsed planning weeks yet.";
@@ -113,7 +118,7 @@ export function renderStats(container, { plan, state, render }) {
   }
   container.innerHTML = `
     <h1 class="hero">${monthLabel}.</h1><p class="mu">${roundHours(total)}h in total, from the hours you set each day.</p>
-    <div class="bar"><button class="btn g" id="pm">Previous month</button><button class="btn g" id="tm">This month</button><button class="btn g" id="nm">Next month</button></div>
+    <div class="bar"><button class="btn g" id="pm" ${archived && monthKey <= plan.startDate.slice(0,7) ? "disabled" : ""}>Previous month</button><button class="btn g" id="tm">${archived ? "Final month" : "This month"}</button><button class="btn g" id="nm" ${archived && state.monthOffset >= 0 ? "disabled" : ""}>Next month</button></div>
     <div class="card"><div class="split">${slices.join("")}</div>${rows.join("")}</div>
     <section class="card"><h2>Monthly consistency</h2><p>${summary}</p><p class="mu">Weeks count after their last day, in the month that day falls in.</p></section>
     <h2>Hours per day</h2><div class="dbars">${bars.join("")}</div>`;

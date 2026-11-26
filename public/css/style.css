@@ -935,7 +935,7 @@ select:focus {
 }
 #profile-panel button { display: block; width: 100%; text-align: left; padding: 8px 0; }
 #profile-panel button:hover { color: var(--ac); }
-body:has(#tabs) > .sign-out { display: none; }
+body:has(#profile-button) > .sign-out { display: none; }
 @media (max-width: 640px) {
   #top { gap: 4px; padding-inline: 6px; }
   #tabs button { padding-inline: clamp(5px, 1.8vw, 12px); }
@@ -950,3 +950,12 @@ body:has(#tabs) > .sign-out { display: none; }
   #th { grid-column: 2; grid-row: 1; }
   .profile { grid-column: 3; grid-row: 1; z-index: 2; }
 }
+
+/* Plan editing and read-only History use the existing glass surfaces. */
+.plan-editor summary { cursor: pointer; font-weight: 600; }
+.plan-editor form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 14px 0; }
+.plan-editor label { display: grid; gap: 4px; max-width: 100%; }
+#top.without-plan #tabs, #top.without-plan #meta,
+#top.without-plan [data-settings] { display: none; }
+#top.without-plan #th { margin-inline-start: auto; }
+.archive-banner { flex-wrap: wrap; }
