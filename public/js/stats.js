@@ -101,7 +101,8 @@ export function renderStats(container, { plan, state, render }) {
   month.setMonth(month.getMonth() + state.monthOffset);
   const year = month.getFullYear();
   const monthNumber = month.getMonth() + 1;
-  const monthKey = `${year}-${String(monthNumber).padStart(2, "0")}`;
+  // Match the four-digit year used in saved dates, including years before 1000.
+  const monthKey = `${String(year).padStart(4, "0")}-${String(monthNumber).padStart(2, "0")}`;
   const monthLabel = displayDate(monthKey + "-01", { month: "long", year: "numeric" });
   let daysInMonth = new Date(year, monthNumber, 0).getDate();
   if (archived && monthKey === lastVisibleDate.slice(0, 7)) daysInMonth = Number(lastVisibleDate.slice(-2));
