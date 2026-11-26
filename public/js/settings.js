@@ -3,6 +3,27 @@ import { changeAccount, getAccount } from "./api.js";
 import { exportPlanData } from "./planner.js";
 import { confirmDeletion } from "./ui.js";
 
+// Keep the checkbox in sync with the last preference confirmed by the server.
+function bindLeaderboardPreference(container, enabled) {
+  const toggle = container.querySelector("[data-leaderboard-toggle]");
+  const status = container.querySelector("[data-leaderboard-status]");
+  toggle.checked = enabled;
+  toggle.onchange = async () => {
+    toggle.disabled = true;
+    status.textContent = "Saving preference…";
+    try {
+      const saved = await changeAccount("/leaderboard", "PATCH", { leaderboardEnabled: toggle.checked });
+      enabled = saved.leaderboardEnabled;
+      status.textContent = "Leaderboard preference saved.";
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      toggle.checked = enabled;
+      toggle.disabled = false;
+    }
+  };
+}
+
 // Account forms keep errors beside the action and report only confirmed saves.
 function bindAccountForm(form, path, method, saveMessage, onSaved, confirm = null) {
   const button = form.querySelector("button");
@@ -58,6 +79,10 @@ export async function renderSettings(container, {
       '<button class="btn" data-export>Export active plan</button></section>' +
       '<section class="card settings-section"><h2>Presentation</h2><p>Preview fully filled progress bars for your active plan. Your saved progress stays the same.</p>' +
       '<label class="demo-toggle"><input type="checkbox" data-demo> Demo Mode</label><p class="mu" data-demo-help></p></section>' +
+      '<section class="card settings-section"><h2>Leaderboard</h2>' +
+      '<label class="leaderboard-toggle"><input type="checkbox" data-leaderboard-toggle aria-describedby="leaderboard-sharing"> Appear on Leaderboard</label>' +
+      '<p class="mu" id="leaderboard-sharing">Shares your registered display name, elapsed week totals, consistency and current streak with other signed-in users.</p>' +
+      '<p role="status" class="settings-status" data-leaderboard-status></p></section>' +
       '<section class="card settings-section danger-section"><h2>Danger zone</h2><p>Permanently delete your account and every plan you own.</p>' +
       '<form data-delete>' + currentPassword + '<button class="btn danger-button">Delete Account</button>' + status + '</form></section>';
 
@@ -65,6 +90,7 @@ export async function renderSettings(container, {
     const emailForm = container.querySelector("[data-email]");
     nameForm.elements.name.value = account.name;
     emailForm.elements.email.value = account.email;
+    bindLeaderboardPreference(container, account.leaderboardEnabled);
     bindAccountForm(nameForm, "/name", "PATCH", "Name saved.", (saved) => {
       nameForm.elements.name.value = saved.name;
       updateAccountName(saved.name);

@@ -16,6 +16,7 @@ export function mountNavigation(header, navigate, themeStorageKey, office) {
     <div class="profile"><button class="ib" id="profile-button" aria-label="Profile" aria-expanded="false" aria-controls="profile-panel">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
       <div id="profile-panel" hidden><strong></strong><button type="button" data-settings>Settings</button><button type="button" data-history>History</button>
+      <button type="button" data-leaderboard>Leaderboard</button>
       <button type="submit" form="logout-form">Log out</button></div></div>`;
   for (const button of header.querySelectorAll("[data-v]")) {
     button.onclick = () => navigate(button.dataset.v);
@@ -33,6 +34,11 @@ export function mountNavigation(header, navigate, themeStorageKey, office) {
     showProfile(false);
     profileButton.focus();
     navigate("history");
+  };
+  panel.querySelector("[data-leaderboard]").onclick = () => {
+    showProfile(false);
+    profileButton.focus();
+    navigate("leaderboard");
   };
   panel.querySelector("[type=submit]").onclick = () => showProfile(false);
 

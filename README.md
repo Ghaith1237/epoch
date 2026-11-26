@@ -48,6 +48,10 @@ During account deletion, a private recovery file records the owner's plans until
 
 Demo Mode in Settings fills the active plan's progress indicators for a presentation. The preview ends on refresh, sign-out, archival, opening an archive or active-plan deletion. The server continues to use the actual completion data.
 
+## Optional leaderboard
+
+Signed-in users can open Leaderboard from the profile menu. Participation is off by default and can be changed in Settings. The board shares consenting users' registered names and limited statistics. A week counts only after its scheduled end in Toronto. Rankings use finished elapsed weeks divided by all elapsed weeks in the active plan, then finished elapsed weeks and display name as tiebreakers.
+
 ## Project conventions
 
 Keep each file focused and give major sections short comments, including labeled CSS sections. Use descriptive names and straightforward control flow. Explain the reasoning behind validation, security, data handling, and algorithms where the code alone leaves it unclear. Improve inherited names and module boundaries when working on the relevant feature. Preserve the existing planner behavior and visual design.

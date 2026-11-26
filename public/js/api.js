@@ -27,6 +27,7 @@ export const changePlan = (id, path, method, data) =>
 // History reads use the same private session as the active planner.
 export const getHistory = () => requestPlan("/history", "GET");
 export const getPlan = (id) => requestPlan("/" + encodeURIComponent(id), "GET");
+export const getLeaderboard = () => request("/leaderboard", "GET");
 
 // Account requests share the same session and CSRF handling.
 export const getAccount = () => request("/account", "GET");

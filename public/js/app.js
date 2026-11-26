@@ -2,6 +2,7 @@
 import { getActivePlan, changePlan } from "./api.js";
 import { referenceDate } from "./weekRules.mjs";
 import { renderHistory } from "./history.js";
+import { renderLeaderboard } from "./leaderboard.js";
 import { createOffice } from "./office.js";
 import { renderOnboarding } from "./onboarding.js";
 import { getToday, weekIndexForDate } from "./planner.js";
@@ -65,7 +66,7 @@ function save(path, method, data, message, onSuccess) {
       activePlan = confirmed?.status === "active" ? confirmed : null;
       if (!activePlan) {
         demoModeEnabled = false;
-        if (!archivedPlan && activeView !== "history" && activeView !== "settings") activeView = "dashboard";
+        if (!archivedPlan && renderers[activeView]) activeView = "dashboard";
       }
       onSuccess?.(confirmed);
       if (message) showToast(message);
@@ -75,7 +76,7 @@ function save(path, method, data, message, onSuccess) {
       queuedEdits--;
       if (queuedEdits === 0) {
         if (!activePlan) render();
-        else if (!archivedPlan && !["history", "settings"].includes(activeView)) refreshAfterSave();
+        else if (!archivedPlan && renderers[activeView]) refreshAfterSave();
       }
     }
   });
@@ -157,7 +158,7 @@ function navigate(view) {
 }
 
 function updateNavigation() {
-  if (viewedPlan()) updateHeader(header, activeView, viewedPlan(), demoModeEnabled);
+  if (viewedPlan()) updateHeader(header, activeView, viewedPlan(), demoModeEnabled && activeView !== "leaderboard");
 }
 addEventListener("resize", updateNavigation);
 
@@ -177,14 +178,14 @@ function render() {
   }
   main.innerHTML = '<div class="v"></div>';
   const container = main.firstElementChild;
-  if (!currentPlan || archivedPlan || activeView === "history") {
+  if (!currentPlan || archivedPlan || activeView === "history" || activeView === "leaderboard") {
     pills.replaceChildren();
     delete pills.dataset.status;
   }
   office.sync();
   const homeLabel = activePlan ? "Back to active plan" : "Back to onboarding";
   const demoBadge = document.getElementById("demo-indicator");
-  demoBadge.hidden = !demoModeEnabled;
+  demoBadge.hidden = !demoModeEnabled || activeView === "leaderboard";
   if (activeView === "settings") {
     updateNavigation();
     renderSettings(container, {
@@ -206,6 +207,14 @@ function render() {
     pending.then(() => {
       if (container.isConnected) renderHistory(container, openPlan, () => openPlan(activePlan),
         activePlan ? "Back to active plan" : "Back to onboarding", showToast);
+    });
+    return;
+  }
+  if (activeView === "leaderboard") {
+    updateNavigation();
+    // Wait for any local plan edit so opening the board shows its confirmed result.
+    pending.then(() => {
+      if (container.isConnected) renderLeaderboard(container, () => navigate("settings"), () => navigate("dashboard"));
     });
     return;
   }

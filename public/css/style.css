@@ -983,11 +983,32 @@ body:has(#profile-button) > .sign-out { display: none; }
 .settings-section [data-demo-help]:empty {
   display: none;
 }
-.demo-toggle {
+.demo-toggle,
+.leaderboard-toggle {
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
+
+/* Leaderboard uses the existing glass surface and theme colors. */
+.leaderboard-table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+.leaderboard-table :is(th, td) {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--ln);
+  overflow-wrap: anywhere;
+}
+.leaderboard-table th:first-child { width: 12%; }
+.leaderboard-table th:nth-child(2) { width: 32%; }
+.leaderboard-table th:last-child { width: 14%; }
+.leaderboard-current { background: color-mix(in srgb, var(--ac) 12%, transparent); }
+.leaderboard-card [data-ranking-status]:empty { display: none; }
+.leaderboard-card .bar { flex-wrap: wrap; margin-top: 14px; }
 #demo-indicator {
   width: fit-content;
   margin: 12px auto 0;
