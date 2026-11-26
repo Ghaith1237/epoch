@@ -3,12 +3,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 
-const dataDirectory = path.join(__dirname, "..", "data");
+const { dataDirectory } = require("./privateStorage");
 const usersFile = path.join(dataDirectory, "users.json");
 
-// Create the private directory on first run and surface malformed existing files at startup.
+// Create only a missing account file and surface malformed existing files at startup.
 function initializeUsers() {
-  fs.mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
   if (!fs.existsSync(usersFile)) writeUsers([]);
   readUsers();
 }

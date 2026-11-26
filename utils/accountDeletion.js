@@ -2,9 +2,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { readUsers, writeUsers } = require("./users");
-const { readPlans, savePlans, writePrivateJson } = require("./plans");
+const { readPlans, savePlans } = require("./plans");
+const { dataDirectory, writePrivateJson } = require("./privateStorage");
 
-const recoveryFile = path.join(__dirname, "../data/account-deletion.json");
+const recoveryFile = path.join(dataDirectory, "account-deletion.json");
 
 // The presence of the user record decides whether deletion committed.
 function recoverAccountDeletion() {

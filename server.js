@@ -11,22 +11,50 @@ const { createAccountRouter } = require("./routes/account");
 const { initializePlans } = require("./utils/plans");
 const { initializeUsers } = require("./utils/users");
 const { recoverAccountDeletion } = require("./utils/accountDeletion");
+const { initializeDataDirectory } = require("./utils/privateStorage");
+const { FileSessionStore } = require("./utils/fileSessionStore");
 
 // -- Environment and startup --
 const app = express();
-const port = process.env.PORT || 3000;
-const host = process.env.HOST || "127.0.0.1";
+// The host assigns the port. Local development uses port 3000 on loopback.
+const port = Number(process.env.PORT ?? 3000);
+// NODE_ENV selects production storage and HTTPS cookies. The cloud proxy needs a network-facing listener.
 const production = process.env.NODE_ENV === "production";
+const host = process.env.HOST || (production ? "0.0.0.0" : "127.0.0.1");
 const sessionSecret = process.env.SESSION_SECRET;
 
+if (process.env.RAILWAY_SERVICE_ID && !production) {
+  throw new Error("Set NODE_ENV=production on Railway.");
+}
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error("PORT must be an integer between 1 and 65535.");
+}
+if (production && (!/^[0-9a-f]{64}$/i.test(sessionSecret || "") ||
+    new Set(sessionSecret.toLowerCase().match(/../g)).size < 16)) {
+  throw new Error("Set SESSION_SECRET to a separate random 32-byte hex secret in production.");
+}
 if (!sessionSecret || sessionSecret === "replace-with-a-random-secret") {
   throw new Error("Set SESSION_SECRET to a random value in .env.");
 }
-if (production && process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
+if (production && process.env.TRUST_PROXY !== "1") {
+  throw new Error("Set TRUST_PROXY=1 only when production runs behind one trusted HTTPS proxy.");
+}
+// Railway terminates HTTPS and tells Express the original scheme. Trust only the immediate proxy.
+if (production) app.set("trust proxy", 1);
+
 // Prepare private storage and recover any interrupted deletion before serving requests.
-initializeUsers();
-initializePlans();
-recoverAccountDeletion();
+initializeDataDirectory(production);
+let sessionStore;
+try {
+  initializeUsers();
+  initializePlans();
+  recoverAccountDeletion();
+  if (production) sessionStore = new FileSessionStore();
+} catch (error) {
+  // Filesystem and parsing errors can contain private details. Keep startup diagnostics bounded.
+  const code = ["EACCES", "EPERM", "EROFS", "ENOSPC"].includes(error.code) ? " (" + error.code + ")" : "";
+  throw new Error("Could not initialize private accounts, plans or sessions" + code + ". Check DATA_DIR.");
+}
 
 // -- Views, public assets and sessions --
 app.disable("x-powered-by");
@@ -54,12 +82,14 @@ app.use(express.urlencoded({ extended: false, limit: "8kb" }));
 const cookieName = "aura.sid";
 // Scripts cannot read the cookie. SameSite limits cross-site sends, and production requires HTTPS.
 const cookieOptions = { httpOnly: true, sameSite: "lax", secure: production };
-// The cookie identifies a server session. Anonymous visits need no session until a form requests one.
+// The cookie contains an ID. Production sessions live on the volume so a restart can resume them.
+// Development leaves store undefined to use the default in-memory store.
 app.use(session({
   name: cookieName,
   secret: sessionSecret,
   resave: false,
   saveUninitialized: false,
+  store: sessionStore,
   cookie: cookieOptions,
 }));
 

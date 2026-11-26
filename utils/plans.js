@@ -1,21 +1,9 @@
 // Store complete plans in the private data directory of this Express process.
 const fs = require("node:fs");
 const path = require("node:path");
-const { randomUUID } = require("node:crypto");
+const { dataDirectory, writePrivateJson } = require("./privateStorage");
 
-const filename = path.join(__dirname, "../data/plans.json");
-
-// Atomic replacement keeps the previous file intact if writing fails.
-function writePrivateJson(destination, data) {
-  const temporary = destination + "." + randomUUID() + ".tmp";
-  try {
-    // Exclusive creation and owner-only permissions protect the private temporary file.
-    fs.writeFileSync(temporary, JSON.stringify(data) + "\n", { flag: "wx", mode: 0o600 });
-    fs.renameSync(temporary, destination);
-  } finally {
-    fs.rmSync(temporary, { force: true });
-  }
-}
+const filename = path.join(dataDirectory, "plans.json");
 
 // Plan routes replace the full snapshot after authorization and validation succeed.
 function savePlans(plans) {
@@ -29,13 +17,14 @@ function readPlans() {
   return plans;
 }
 
-// User storage creates the directory first. Only initialize a missing file.
+// Exclusive creation preserves existing plans. Verify that the snapshot is readable at startup.
 function initializePlans() {
   try {
     fs.writeFileSync(filename, "[]\n", { flag: "wx", mode: 0o600 });
   } catch (error) {
     if (error.code !== "EEXIST") throw error;
   }
+  readPlans();
 }
 
-module.exports = { initializePlans, readPlans, savePlans, writePrivateJson };
+module.exports = { initializePlans, readPlans, savePlans };

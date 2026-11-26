@@ -8,4 +8,8 @@ node_modules
 *~
 tmp/
 /data
+users.json
+plans.json
+account-deletion.json
+*.session.json
 !.env.example
