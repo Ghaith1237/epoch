@@ -6,7 +6,7 @@ Built with Node.js, Express, EJS, vanilla JavaScript, CSS, and private JSON stor
 
 ## Run locally
 
-Use Node.js 22.12 or newer and npm.
+Use Node.js 24 LTS and npm. The version range in package.json also tells Railpack which Node release line to use.
 
 ```sh
 npm ci
@@ -14,11 +14,30 @@ cp .env.example .env
 node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))'
 ```
 
-Put the generated value in `SESSION_SECRET` in `.env`. Run `npm start` and open [Epoch](http://127.0.0.1:3000/). Use `npm run dev` to restart the server automatically after code changes.
+For a fresh checkout, put the generated value in `SESSION_SECRET` in `.env`. Keep an existing local `.env` if you already have one. Run `npm run dev` for automatic restarts, or `npm start` to run the same server without Nodemon. Open [Epoch](http://127.0.0.1:3000/).
 
-The first start creates `data/users.json` and `data/plans.json`. Keep this directory private. Run one Epoch process per data directory. Both files use atomic replacement. Each synchronous read-modify-write runs to completion in that process.
+The first local start creates `data/users.json` and `data/plans.json` if they are missing. Set `DATA_DIR` to use another private directory. Both files use atomic replacement, and the account-deletion recovery journal uses the same location. Run one Epoch process per data directory so synchronous updates stay ordered. Keep account files, plan files, the recovery journal, session files and environment values private.
 
-For deployment behind one trusted HTTPS reverse proxy that terminates TLS and sets the forwarded protocol header, use `NODE_ENV=production` and `TRUST_PROXY=1`. The Express server itself listens over HTTP. Sessions use Express's in-memory development store for this phase, so restarting signs users out and multiple instances do not share sessions.
+## Railway preparation
+
+Connect the GitHub repository's `main` branch to one Railway service built with Railpack. Use one replica and attach one volume at `/app/data`. The volume persists between deployments. Epoch initializes missing data at startup, after Railway mounts the volume. Start with an empty volume for new deployment data.
+
+| Setting | Value |
+|---|---|
+| Node.js | 24 LTS via `engines.node` |
+| Dependency installation | Set `RAILPACK_NODE_NPM_INSTALL=npm ci` for lockfile-based installation |
+| Build command | Leave blank |
+| Start command | `npm start` |
+| `NODE_ENV` | `production` |
+| `HOST` | `0.0.0.0` |
+| `PORT` | Supplied by Railway |
+| `DATA_DIR` | `/app/data`, the attached volume's mount path |
+| `TRUST_PROXY` | `1` for the direct Railway HTTPS edge. Keep the service reachable through that edge only |
+| `SESSION_SECRET` | Generate a separate 32-byte random hex secret with the command above and set it in Railway Variables |
+
+Generate a domain under Public Networking and use its HTTPS URL. Railway terminates TLS and forwards the original scheme to Express. Production cookies are Secure, HttpOnly and SameSite=Lax. The browser cookie still lasts for the browser session. Server session files live under `DATA_DIR/sessions`, expire after seven idle days, and are cleaned at startup and hourly. Keep the same volume and secret across restarts to resume valid sessions. Local development uses in-memory sessions.
+
+Use Railway's default On Failure restart policy. An optional deployment health check can use `/`, which responds after private storage initializes. Trial eligibility, volume retention and resource costs depend on Railway's current plan. Check them before the course demo. [Railway quick start](https://docs.railway.com/quick-start) · [Volume setup](https://docs.railway.com/volumes) · [Railpack Node settings](https://railpack.com/languages/node) · [Railway plans](https://docs.railway.com/pricing/plans)
 
 ## Planner storage
 
