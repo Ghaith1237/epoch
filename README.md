@@ -52,6 +52,13 @@ Demo Mode in Settings fills the active plan's progress indicators for a presenta
 
 Signed-in users can open Leaderboard from the profile menu. Participation is off by default and can be changed in Settings. The board shares consenting users' registered names and limited statistics. A week counts only after its scheduled end in Toronto. Rankings use finished elapsed weeks divided by all elapsed weeks in the active plan, then finished elapsed weeks and display name as tiebreakers.
 
+## Request flow and source map
+
+- Express configures middleware and mounts routes in order. Authentication establishes identity from the session. Plan routes then check ownership before reading records or accepting changes.
+- The EJS templates provide the planner's HTML shell. The frontend entry point loads the active plan, chooses the view and queues edits. The API module sends the session's CSRF token with writes.
+- Planner routes validate changes before replacing the private JSON snapshot. The browser updates its plan only after the server confirms the save.
+- Week and streak rules are shared by the browser and server. The office receives goal data through a callback and handles canvas drawing and movement on its own.
+
 ## Project conventions
 
 Keep each file focused and give major sections short comments, including labeled CSS sections. Use descriptive names and straightforward control flow. Explain the reasoning behind validation, security, data handling, and algorithms where the code alone leaves it unclear. Improve inherited names and module boundaries when working on the relevant feature. Preserve the existing planner behavior and visual design.

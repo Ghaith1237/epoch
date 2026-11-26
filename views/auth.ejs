@@ -5,7 +5,7 @@
   </head>
   <body>
     <canvas id="arena" aria-hidden="true"></canvas>
-    <%# Account form and validation feedback %>
+    <%# One template serves login and registration. Only registration asks for a name and confirmation. %>
     <main class="auth-page">
       <section class="card auth-card">
         <a class="logo" href="/" aria-label="Epoch home">Epoch</a>
@@ -15,6 +15,7 @@
           <p class="auth-error" role="alert"><%= error %></p>
         <% } %>
         <form class="auth-form" action="/<%= page %>" method="post">
+          <%# The server compares this value to the token stored in the session. %>
           <input type="hidden" name="csrfToken" value="<%= csrfToken %>">
           <% if (registering) { %>
             <label for="name">Name</label>
@@ -38,6 +39,7 @@
         <% } %>
       </section>
     </main>
+    <%# The public entry point starts the decorative office without loading private plans. %>
     <script type="module" src="/public/js/landing.js"></script>
   </body>
 </html>

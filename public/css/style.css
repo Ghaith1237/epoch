@@ -14,6 +14,7 @@
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+/* Override theme tokens so the same components work in both palettes. */
 :root[data-theme="light"] {
   --bg: #eceef2;
   --sf: rgba(255, 255, 255, 0.8);
@@ -43,6 +44,7 @@ body {
     system-ui,
     sans-serif;
 }
+/* The sticky header sits above the planner cards. Its active pill slides behind the tab labels. */
 /* Planner navigation */
 #top {
   position: sticky;
@@ -227,6 +229,7 @@ h2 {
 .open .chev {
   transform: rotate(180deg);
 }
+/* Animate the inner grid row between collapsed and expanded without measuring its height. */
 .ab {
   display: grid;
   grid-template-rows: 0fr;
@@ -259,6 +262,7 @@ h2 {
     transform 0.5s var(--spr, ease),
     border-color 0.2s;
 }
+/* Keep the week number and date separated inside each week button. */
 .mt > .mu {
   margin-inline-start: 8px;
 }
@@ -477,6 +481,7 @@ button:focus-visible {
   }
 }
 /* Animated office background */
+/* Keep the canvas behind the UI and let pointer input pass through to tasks and forms. */
 #arena {
   position: fixed;
   inset: 0;
@@ -508,6 +513,7 @@ button:focus-visible {
   backdrop-filter: blur(14px);
   border: 1px solid var(--ln);
 }
+/* The inset mask leaves a border glow. The decoration ignores pointer input. */
 .day::after,
 .arc::after,
 .mt::after,
@@ -774,6 +780,7 @@ select:focus {
   border-color: var(--ac);
 }
 /* Office status indicators */
+/* Status floats above the planner and never intercepts task input. */
 #pills {
   position: fixed;
   right: 20px;
@@ -886,14 +893,9 @@ select:focus {
 .onboarding-backup {
   margin-top: 18px;
 }
-.onboarding-backup label {
-  color: var(--ink);
-}
-.onboarding-backup input {
-  max-width: 250px;
-}
 
 /* Daily dashboard and shared task editing */
+/* Tasks and hours sit side by side when space permits. A narrow layout stacks them below. */
 .dashboard-summary, .dashboard-day {
   display: grid;
   gap: 12px;
@@ -921,6 +923,7 @@ select:focus {
   color: var(--ink);
   padding: 16px;
 }
+/* Native dialogs sit above the sticky header. The backdrop darkens the office without hiding it. */
 .task-dialog { margin: auto; width: min(360px, 90vw); }
 .task-dialog label { display: grid; gap: 4px; margin-bottom: 12px; }
 .task-dialog::backdrop { background: #0007; }

@@ -1,4 +1,5 @@
 /* Public landing and authentication panels */
+/* Center public cards over the shared decorative canvas. */
 .auth-page {
   display: grid;
   place-items: center;
@@ -72,6 +73,7 @@
   backdrop-filter: blur(14px);
 }
 
+/* The public card retains its home link when the small-screen planner header hides branding. */
 @media (max-width: 640px) {
   .auth-card .logo {
     display: inline-flex;

@@ -3,15 +3,16 @@
   <head>
     <%- include("head", { title: "Epoch" }) %>
   </head>
+  <%# Escaped values identify this session to the frontend and supply its write-request token. %>
   <body data-user-name="<%= userName %>" data-user-id="<%= userId %>" data-csrf-token="<%= csrfToken %>">
-    <%# Office and planner view mount points %>
+    <%# The frontend draws the office and mounts navigation, views and status here. %>
     <canvas id="arena"></canvas>
     <header id="top"></header>
     <aside id="demo-indicator" hidden>Demo Mode — Preview Only</aside>
     <main id="main"></main>
     <div id="toast"></div>
     <div id="pills"></div>
-    <%# Session control %>
+    <%# The profile menu submits this POST form so logout uses the session CSRF token. %>
     <form id="logout-form" class="sign-out" action="/logout" method="post">
       <input type="hidden" name="csrfToken" value="<%= csrfToken %>">
       <button class="btn g" type="submit">Log out</button>
