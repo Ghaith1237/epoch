@@ -18,7 +18,7 @@ function requireFields(body, names) {
 }
 
 function accountDetails(account) {
-  return { name: account.name, email: account.email };
+  return { name: account.name, email: account.email, leaderboardEnabled: account.leaderboardEnabled === true };
 }
 
 async function verifyCurrentPassword(account, value) {
@@ -58,6 +58,16 @@ function createAccountRouter(cookieName, cookieOptions) {
     account.name = name;
     writeUsers(users);
     response.json(accountDetails(account));
+  });
+
+  router.patch("/leaderboard", (request, response) => {
+    requireFields(request.body, ["leaderboardEnabled"]);
+    const { leaderboardEnabled } = request.body;
+    if (typeof leaderboardEnabled !== "boolean") fail("Choose whether to appear on the leaderboard.");
+    const { users, account } = currentAccount(request);
+    account.leaderboardEnabled = leaderboardEnabled;
+    writeUsers(users);
+    response.json({ leaderboardEnabled });
   });
 
   router.patch("/email", async (request, response) => {

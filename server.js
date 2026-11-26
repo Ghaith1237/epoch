@@ -6,6 +6,7 @@ const express = require("express");
 const session = require("express-session");
 const { createAuthRouter } = require("./auth");
 const planRoutes = require("./routes/plans");
+const leaderboardRoutes = require("./routes/leaderboard");
 const { createAccountRouter } = require("./routes/account");
 const { initializePlans } = require("./utils/plans");
 const { initializeUsers } = require("./utils/users");
@@ -60,6 +61,7 @@ app.get("/", (request, response) => response.render("landing"));
 app.use(createAuthRouter(cookieName, cookieOptions));
 
 app.use("/api/plans", planRoutes);
+app.use("/api/leaderboard", leaderboardRoutes);
 app.use("/api/account", createAccountRouter(cookieName, cookieOptions));
 app.use((error, request, response, next) => {
   if (response.headersSent) return next(error);
