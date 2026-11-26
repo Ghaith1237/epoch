@@ -6,8 +6,10 @@ const express = require("express");
 const session = require("express-session");
 const { createAuthRouter } = require("./auth");
 const planRoutes = require("./routes/plans");
+const { createAccountRouter } = require("./routes/account");
 const { initializePlans } = require("./utils/plans");
 const { initializeUsers } = require("./utils/users");
+const { recoverAccountDeletion } = require("./utils/accountDeletion");
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -21,6 +23,7 @@ if (!sessionSecret || sessionSecret === "replace-with-a-random-secret") {
 if (production && process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
 initializeUsers();
 initializePlans();
+recoverAccountDeletion();
 
 // Views, public assets and sessions
 app.disable("x-powered-by");
@@ -57,6 +60,7 @@ app.get("/", (request, response) => response.render("landing"));
 app.use(createAuthRouter(cookieName, cookieOptions));
 
 app.use("/api/plans", planRoutes);
+app.use("/api/account", createAccountRouter(cookieName, cookieOptions));
 app.use((error, request, response, next) => {
   if (response.headersSent) return next(error);
   if (error.status >= 400 && error.status < 500) {

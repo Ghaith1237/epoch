@@ -6,14 +6,18 @@ const { randomUUID } = require("node:crypto");
 const filename = path.join(__dirname, "../data/plans.json");
 
 // Atomic replacement keeps the previous file intact if writing fails.
-function savePlans(plans) {
-  const temporary = filename + "." + randomUUID() + ".tmp";
+function writePrivateJson(destination, data) {
+  const temporary = destination + "." + randomUUID() + ".tmp";
   try {
-    fs.writeFileSync(temporary, JSON.stringify(plans) + "\n", { flag: "wx", mode: 0o600 });
-    fs.renameSync(temporary, filename);
+    fs.writeFileSync(temporary, JSON.stringify(data) + "\n", { flag: "wx", mode: 0o600 });
+    fs.renameSync(temporary, destination);
   } finally {
     fs.rmSync(temporary, { force: true });
   }
+}
+
+function savePlans(plans) {
+  writePrivateJson(filename, plans);
 }
 
 function readPlans() {
@@ -31,4 +35,4 @@ function initializePlans() {
   }
 }
 
-module.exports = { initializePlans, readPlans, savePlans };
+module.exports = { initializePlans, readPlans, savePlans, writePrivateJson };

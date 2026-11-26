@@ -1,0 +1,46 @@
+// Recover a two-file account deletion if Express stops between the writes.
+const fs = require("node:fs");
+const path = require("node:path");
+const { readUsers, writeUsers } = require("./users");
+const { readPlans, savePlans, writePrivateJson } = require("./plans");
+
+const recoveryFile = path.join(__dirname, "../data/account-deletion.json");
+
+// The presence of the user record decides whether deletion committed.
+function recoverAccountDeletion() {
+  if (!fs.existsSync(recoveryFile)) return;
+  const { userId, removedPlans } = JSON.parse(fs.readFileSync(recoveryFile, "utf8"));
+  if (readUsers().some((account) => account.id === userId)) {
+    const plans = readPlans();
+    const savedIds = new Set(plans.map((plan) => plan.id));
+    const missingPlans = removedPlans.filter((plan) => !savedIds.has(plan.id));
+    if (missingPlans.length) savePlans(plans.concat(missingPlans));
+  }
+  fs.unlinkSync(recoveryFile);
+}
+
+// Keep only this user's plans in the recovery file. These synchronous operations
+// cannot interleave with another request in the same Express process.
+function removeAccount(users, account) {
+  recoverAccountDeletion();
+  const plans = readPlans();
+  const removedPlans = plans.filter((plan) => plan.ownerId === account.id);
+  writePrivateJson(recoveryFile, { userId: account.id, removedPlans });
+  try {
+    savePlans(plans.filter((plan) => plan.ownerId !== account.id));
+    writeUsers(users.filter((user) => user.id !== account.id));
+  } catch (error) {
+    // Roll back the exact snapshot. If recovery also fails, the journal stays.
+    savePlans(plans);
+    fs.unlinkSync(recoveryFile);
+    throw error;
+  }
+  try {
+    fs.unlinkSync(recoveryFile);
+  } catch (error) {
+    // Both writes committed. Startup can retry removing the recovery file.
+    console.error("Account deletion recovery cleanup failed:", error.message);
+  }
+}
+
+module.exports = { removeAccount, recoverAccountDeletion };

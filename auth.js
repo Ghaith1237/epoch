@@ -13,16 +13,23 @@ function normalizeEmail(value) {
   return textField(value).trim().toLowerCase();
 }
 
-function registrationError(name, email, password, confirmation) {
-  if (!name) return "Enter your name.";
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return "Enter a valid email address.";
-  }
+function validEmail(email) {
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+const passwordCost = 10;
+function passwordError(password, confirmation) {
   if (password.length < 8) return "Use at least eight characters for your password.";
   // Bcrypt silently ignores bytes beyond its input limit.
   if (bcrypt.truncates(password)) return "Use a password of at most 72 UTF-8 bytes.";
   if (password !== confirmation) return "Passwords must match.";
   return "";
+}
+
+function registrationError(name, email, password, confirmation) {
+  if (!name) return "Enter your name.";
+  if (!validEmail(email)) return "Enter a valid email address.";
+  return passwordError(password, confirmation);
 }
 
 // Session-backed CSRF protection for all authentication forms
@@ -46,7 +53,9 @@ function verifyCsrf(request, response, next) {
 function requireLogin(request, response, next) {
   const userId = request.session.userId;
   const account = userId && readUsers().find((user) => user.id === userId);
-  if (account) {
+  // Legacy accounts and their sessions have version zero until a password change.
+  if (account && (account.sessionVersion ?? 0) === (request.session.sessionVersion ?? 0)) {
+    request.account = account;
     // Only the signed-in account's display name is needed by the planner template.
     response.locals.userName = account.name;
     return next();
@@ -86,7 +95,7 @@ function createAuthRouter(cookieName, cookieOptions) {
     const error = registrationError(name, email, password, confirmation);
 
     if (error) return renderAuthForm(request, response.status(400), "register", { name, email, error });
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await bcrypt.hash(password, passwordCost);
     if (!addUser({ name, email, passwordHash })) {
       return renderAuthForm(request, response.status(409), "register", {
         name, email, error: "That email is already registered.",
@@ -111,6 +120,7 @@ function createAuthRouter(cookieName, cookieOptions) {
     request.session.regenerate((error) => {
       if (error) return next(error);
       request.session.userId = user.id;
+      request.session.sessionVersion = user.sessionVersion ?? 0;
       request.session.save((saveError) => {
         if (saveError) return next(saveError);
         response.redirect(303, "/dashboard");
@@ -136,4 +146,7 @@ function createAuthRouter(cookieName, cookieOptions) {
   return router;
 }
 
-module.exports = { createAuthRouter, requireLogin, verifyCsrf };
+module.exports = {
+  createAuthRouter, requireLogin, verifyCsrf, textField, normalizeEmail,
+  validEmail, passwordError, passwordCost,
+};

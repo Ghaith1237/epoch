@@ -78,7 +78,16 @@ router.post("/:planId/extend", ownedPlan((plan, request) => management.extendPla
 router.patch("/:planId/transfer", ownedPlan((plan, request) => management.transferWeek(plan, request.body)));
 router.post("/:planId/archive", ownedPlan((plan, request) => management.archivePlan(plan, request.body)));
 router.get("/:planId", ownedPlan());
-router.delete("/:planId", ownedPlan((plan, request, plans) => plans.splice(plans.indexOf(plan), 1)));
+// Deletion is a separate lifecycle action. The active-only edit guard stays intact.
+router.delete("/:planId", (request, response) => {
+  const plans = readPlans();
+  const index = plans.findIndex((plan) => plan.id === request.params.planId &&
+    plan.ownerId === request.session.userId);
+  if (index < 0) changes.reject("Plan not found.", 404);
+  plans.splice(index, 1);
+  savePlans(plans);
+  response.json(null);
+});
 router.post("/:planId/tasks", ownedPlan((plan, request) => changes.addTask(plan, request.body)));
 router.patch("/:planId/tasks/:id", ownedPlan((plan, request) => changes.changeTask(plan, request.params.id, request.body)));
 router.delete("/:planId/tasks/:id", ownedPlan((plan, request) => changes.deleteTask(plan, request.params.id)));

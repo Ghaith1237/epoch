@@ -43,4 +43,4 @@ function addUser({ name, email, passwordHash }) {
   return true;
 }
 
-module.exports = { initializeUsers, readUsers, addUser };
+module.exports = { initializeUsers, readUsers, writeUsers, addUser };
