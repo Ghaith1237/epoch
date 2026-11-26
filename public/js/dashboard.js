@@ -26,7 +26,7 @@ export function renderDashboard(container, context) {
     <p class="mu">${escapeHtml(plan.name)}${position}</p>
     <div class="dashboard-summary">
       <div class="card"><strong>${remainingPlanDays(plan.startDate, end, today)}</strong> days remaining</div>
-      <div class="card"><strong>${calculateStreak(plan.activity)}</strong> day streak</div>
+      <div class="card"><strong>${calculateStreak(plan)}</strong> day streak</div>
     </div>`;
   if (!day) {
     const message = today < plan.startDate
@@ -39,7 +39,7 @@ export function renderDashboard(container, context) {
   // Both panels reference the same dated record used by the weekly planner.
   container.insertAdjacentHTML("beforeend", `
     <div class="dashboard-day" data-day="${day.date}">
-      <section class="card"><h2>Today's tasks</h2>
+      <section class="card"><h2>Today's tasks</h2><p class="mu">${day.tasks.filter((task) => task.done).length} of ${day.tasks.length} completed</p>
         ${taskEditor(plan.goals, state.selectedGoalId)}
         <div class="dl">${taskRows(day.tasks, plan.goals)}</div>
       </section>

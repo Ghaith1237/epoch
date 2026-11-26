@@ -1,26 +1,42 @@
-// Task-based progress and completion streaks retain the prototype's rules.
-import { addDays, todayDate } from "./dates.mjs";
+// Derive week progress, monthly consistency and daily streaks from confirmed plan data.
+import { addDays } from "./dates.mjs";
+import { planningDate, weekItems } from "./weekRules.mjs";
 
-export function weekTasks(week) {
-  return [...week.deliverables, ...week.days.flatMap((day) => day.tasks)];
+// Plan and arc percentages use the weeks passed by the caller.
+export function percentage(count, total) {
+  return total ? Math.round(100 * count / total) : 0;
 }
 
-export function calculateTaskProgress(tasks) {
-  if (tasks.length === 0) return 0;
-  const completedTasks = tasks.filter((task) => task.done);
-  return Math.round(completedTasks.length / tasks.length * 100);
+export function finishedWeekCount(weeks) {
+  return weeks.filter((week) => week.completed === true).length;
 }
 
-export function calculateWeekProgress(week) {
-  return calculateTaskProgress(weekTasks(week));
+// A goal can earn its own week before the overall week is finished.
+export function goalHasCredit(week, goalId, today) {
+  if (week.startDate > today) return false;
+  const assigned = weekItems(week).filter((item) => item.goalId === goalId);
+  return assigned.length > 0 && assigned.every((item) => item.done);
 }
 
-export function calculateStreak(activity) {
-  let date = todayDate();
-  let days = 0;
-  while (activity[date] > 0) {
-    days++;
+// Assign elapsed weeks to their scheduled end month, even when finished late.
+export function monthlyConsistency(weeks, month, today = planningDate()) {
+  const eligible = weeks.filter((week) => week.endDate < today && week.endDate.startsWith(month + "-"));
+  return { elapsed: eligible.length, finished: finishedWeekCount(eligible) };
+}
+
+// A dated day counts once. Give today time to begin if yesterday was active.
+export function calculateStreak(plan, today = planningDate()) {
+  const activeDates = new Set();
+  for (const week of plan.weeks) {
+    for (const day of week.days) {
+      if (day.date <= today && day.tasks.some((task) => task.done)) activeDates.add(day.date);
+    }
+  }
+  let date = activeDates.has(today) ? today : addDays(today, -1);
+  let count = 0;
+  while (activeDates.has(date)) {
+    count++;
     date = addDays(date, -1);
   }
-  return days;
+  return count;
 }

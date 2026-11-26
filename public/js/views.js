@@ -1,52 +1,56 @@
 // Render the existing planner tabs using a flat array of dated weeks.
 import { displayDate, todayDate } from "./dates.mjs";
 import { downloadBackup, getToday, weekIndexForDate } from "./planner.js";
-import { calculateTaskProgress, calculateWeekProgress, weekTasks } from "./progress.js";
+import { percentage, finishedWeekCount, goalHasCredit } from "./progress.js";
 import { hoursOverBudget, renderDayHours, renderWeekBudget } from "./stats.js";
 import { createTaskController, taskEditor, taskRows } from "./tasks.js";
-import { escapeHtml } from "./ui.js";
+import { finishBlockReason, planningDate } from "./weekRules.mjs";
+import { animateCompletion, escapeHtml } from "./ui.js";
 
 const monthDay = { month: "short", day: "numeric" };
 
+// Each button keeps its original week index, including gaps in credit.
+function weekSegments(weeks, credited, currentWeek, label, color = "var(--ac)") {
+  const buttons = weeks.map((week, index) => {
+    const status = credited[index] ? "credited" : "uncredited";
+    const description = escapeHtml(`${label}, week ${week.number}, ${week.startDate} to ${week.endDate}, ${status}`);
+    return `<button class="segment ${status}" data-week="${week.number - 1}"
+      ${week === currentWeek ? 'aria-current="date"' : ""} title="${description}" aria-label="${description}"></button>`;
+  });
+  return `<div class="segments" style="--segment-color:${color}">${buttons.join("")}</div>`;
+}
+
 // Plan overview, week links and inline goal/arc notes
 export function renderPlan(container, { plan, state, save, navigate, notify }) {
-  const currentIndex = weekIndexForDate(plan);
-  const currentWeek = plan.weeks[currentIndex];
-  const allTasks = plan.weeks.flatMap(weekTasks);
+  const today = planningDate();
+  const currentWeek = plan.weeks[weekIndexForDate(plan, today)];
+  const finished = finishedWeekCount(plan.weeks);
   const goalRows = plan.goals.map((goal) => {
-    const progress = calculateTaskProgress(allTasks.filter((task) => task.goalId === goal.id));
+    const credits = plan.weeks.map((week) => goalHasCredit(week, goal.id, today));
+    const progress = percentage(credits.filter(Boolean).length, plan.weeks.length);
     return `<div class="goal">
       <span class="gn" contenteditable="plaintext-only" aria-label="Goal name" data-goal="${goal.id}"
         style="border-left:3px solid ${goal.color};padding-left:10px">${escapeHtml(goal.name)}</span>
-      <div class="trk"><i style="background:${goal.color}" data-w="${progress}"></i></div><b>${progress}%</b>
+      ${weekSegments(plan.weeks, credits, currentWeek, goal.name, goal.color)}<b>${progress}%</b>
     </div>`;
   });
 
-  const runway = [];
   const arcCards = [];
   for (const arc of plan.arcs) {
     const weeks = plan.weeks.filter((week) => week.arcId === arc.id);
-    const bars = [];
     const links = [];
     for (const week of weeks) {
-      const progress = calculateWeekProgress(week);
+      const progress = week.completed ? 100 : 0;
       const isCurrent = week === currentWeek;
-      const height = 14 + progress * 0.7;
-      let barClass = "";
-      if (isCurrent) barClass = "n";
-      else if (progress) barClass = "p";
-      bars.push(`<button class="wb ${barClass}" style="--i:${week.number - 1};--h:${isCurrent ? Math.max(44, height) : height}px"
-        data-week="${week.number - 1}" data-tip="Week ${week.number} · ${progress}% done" aria-label="Week ${week.number}"></button>`);
       links.push(`<button class="mt ${isCurrent ? "cur" : ""}" data-week="${week.number - 1}">
         <b>Week ${week.number}</b><span class="mu">${displayDate(week.startDate, monthDay)}</span><i style="--p:${progress}%"></i>
       </button>`);
     }
-    runway.push(`<div class="arcg"><div class="bars">${bars.join("")}</div><div class="alab">${escapeHtml(arc.name)}</div></div>`);
     const open = state.openArcs.get(arc.id) ?? currentWeek?.arcId === arc.id;
     arcCards.push(`<div class="arc ${open ? "open" : ""}" data-arc="${arc.id}">
-      <button class="ah" aria-expanded="${open}"><b>${escapeHtml(arc.name)}</b><span>${calculateTaskProgress(weeks.flatMap(weekTasks))}%</span>
+      <button class="ah" aria-expanded="${open}"><b>${escapeHtml(arc.name)}</b><span>${percentage(finishedWeekCount(weeks), weeks.length)}%</span>
       <svg class="chev" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l5 5 5-5"/></svg></button>
-      <div class="ab"><div><input class="af" aria-label="Arc focus" value="${escapeHtml(arc.focus)}"
+      <div class="ab"><div>${weekSegments(weeks, weeks.map((week) => week.completed), currentWeek, arc.name)}<input class="af" aria-label="Arc focus" value="${escapeHtml(arc.focus)}"
         placeholder="What should you focus on in this arc?" style="margin:0 20px 12px;width:calc(100% - 40px)">
         <div class="mg">${links.join("")}</div></div></div>
     </div>`);
@@ -54,35 +58,19 @@ export function renderPlan(container, { plan, state, save, navigate, notify }) {
 
   let position = `Week ${currentWeek?.number} of ${plan.durationWeeks}`;
   if (!currentWeek) {
-    position = todayDate() < plan.startDate
+    position = today < plan.startDate
       ? "Starts " + displayDate(plan.startDate)
       : "Ended " + displayDate(plan.weeks.at(-1).endDate);
   }
   container.innerHTML = `
     <h1 class="hero">${escapeHtml(plan.name)}</h1><p class="mu">${position}</p>
-    <div class="run">${runway.join("")}</div><p class="mu">Each bar is a week. Taller means more done. Tap one to open it.</p>
-    <h2>Goals</h2><p class="mu">Progress counts the tasks you tag with each goal.</p>${goalRows.join("")}
+    <p>${finished} of ${plan.weeks.length} weeks finished · ${percentage(finished, plan.weeks.length)}%</p>
+    ${weekSegments(plan.weeks, plan.weeks.map((week) => week.completed), currentWeek, "Plan")}
+    <h2>Goals</h2><p class="mu">Each segment is a week. Complete all its assigned items to earn goal credit.</p>${goalRows.join("")}
     <h2>Arcs</h2>${arcCards.join("")}`;
 
-  const activeBar = container.querySelector(".wb.n");
-  const timeline = container.querySelector(".run");
-  if (activeBar) timeline.scrollLeft = activeBar.offsetLeft - timeline.clientWidth / 2;
-  const tooltip = document.getElementById("tip");
-  function hideTooltip() { tooltip.style.opacity = 0; }
   for (const button of container.querySelectorAll("[data-week]")) {
-    if (button.dataset.tip) {
-      button.onmouseenter = () => {
-        const bounds = button.getBoundingClientRect();
-        tooltip.textContent = button.dataset.tip;
-        tooltip.style.left = bounds.left + bounds.width / 2 + "px";
-        tooltip.style.top = bounds.top - 34 + "px";
-        tooltip.style.transform = "translateX(-50%)";
-        tooltip.style.opacity = 1;
-      };
-      button.onmouseleave = hideTooltip;
-    }
     button.onclick = () => {
-      hideTooltip();
       state.weekIndex = Number(button.dataset.week);
       navigate("week");
     };
@@ -166,17 +154,30 @@ export function renderWeek(container, context) {
   const todayIndex = weekIndexForDate(plan);
   const cards = week.days.map((day) => dailyCard(day, context,
     displayDate(day.date, { weekday: "short" }), displayDate(day.date, monthDay)));
+  const daily = week.days.flatMap((day) => day.tasks);
+  const reason = finishBlockReason(week);
+  const action = week.completed ? "reopen" : "finish";
   container.innerHTML = `
     <h1 class="hero">${escapeHtml(arc.name)}, week ${week.number}.</h1>
-    <p class="mu">${displayDate(week.startDate, monthDay)} to ${displayDate(week.endDate, monthDay)} · ${calculateWeekProgress(week)}% done · drag tasks between days</p>
+    <p class="mu">${displayDate(week.startDate, monthDay)} to ${displayDate(week.endDate, monthDay)} · ${week.completed ? "Finished week" : "Unfinished week"}</p>
     <div class="bar">
       <button class="btn g" id="pv" ${index === 0 ? "disabled" : ""}>Previous</button>
       <button class="btn g" id="nw" ${todayIndex < 0 ? "disabled" : ""}>This week</button>
       <button class="btn g" id="nx" ${index === plan.weeks.length - 1 ? "disabled" : ""}>Next</button>
     </div>
+    <section class="card"><p>Daily tasks: ${daily.filter((task) => task.done).length}/${daily.length} · Weekly deliverables: ${week.deliverables.filter((task) => task.done).length}/${week.deliverables.length}</p>
+    <button class="btn" id="week-completion" ${!week.completed && reason ? "disabled" : ""}>${week.completed ? "Reopen Week" : "Finish Week"}</button>
+    <span class="mu">${week.completed ? "Reopen to edit required items." : reason || "Ready to finish."}</span></section>
     ${renderWeekBudget(week, plan.goals, index === 0)}
     ${deliverableCard(week, context)}
     <div class="days">${cards.join("")}</div>`;
+  const completionButton = container.querySelector("#week-completion");
+  completionButton.onclick = () => {
+    completionButton.disabled = true;
+    save(`/weeks/${week.id}/${action}`, "POST", undefined, week.completed ? "Week reopened" : "Week finished", () => {
+      if (!week.completed && completionButton.isConnected) animateCompletion(completionButton);
+    });
+  };
   for (const [button, destination] of [["pv", index - 1], ["nx", index + 1], ["nw", todayIndex]]) {
     container.querySelector("#" + button).onclick = () => {
       state.weekIndex = destination;

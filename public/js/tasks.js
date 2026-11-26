@@ -37,6 +37,12 @@ export function createTaskController({ plan, week, state, save, notify }) {
 
   function bindEditor(card) {
     const field = card.querySelector(".add input");
+    if (week.completed) {
+      field.disabled = true;
+      field.placeholder = "Finished week";
+      card.querySelector(".add select").disabled = true;
+      return;
+    }
     // Returning false for other keys would cancel the browser's normal typing.
     field.onkeydown = (event) => {
       if (event.key !== "Enter" || event.isComposing) return;
@@ -55,6 +61,13 @@ export function createTaskController({ plan, week, state, save, notify }) {
   }
 
   function bindList(card, tasks) {
+    if (week.completed) {
+      for (const row of card.querySelectorAll(".task")) {
+        row.draggable = false;
+        for (const button of row.querySelectorAll("button")) button.disabled = true;
+      }
+      return;
+    }
     for (const row of card.querySelectorAll(".task")) {
       const task = tasks.find((entry) => entry.id === row.dataset.id);
       row.querySelector(".edit-task").onclick = () => editTask(task, plan.goals, save);

@@ -1,4 +1,5 @@
 // Numeric hour totals, budget feedback and calendar-month statistics.
+import { monthlyConsistency, percentage } from "./progress.js";
 import { displayDate } from "./dates.mjs";
 import { escapeHtml } from "./ui.js";
 
@@ -91,6 +92,10 @@ export function renderStats(container, { plan, state, render }) {
   const monthLabel = displayDate(monthKey + "-01", { month: "long", year: "numeric" });
   const daysInMonth = new Date(year, monthNumber, 0).getDate();
   const { goalTotals, dayTotals, total } = getMonthlyHours(plan, monthKey);
+  const consistency = monthlyConsistency(plan.weeks, monthKey);
+  const summary = consistency.elapsed
+    ? `${consistency.finished} of ${consistency.elapsed} elapsed weeks finished · ${percentage(consistency.finished, consistency.elapsed)}%`
+    : "No elapsed planning weeks yet.";
   const slices = [];
   const rows = [];
   for (const goal of plan.goals) {
@@ -110,6 +115,7 @@ export function renderStats(container, { plan, state, render }) {
     <h1 class="hero">${monthLabel}.</h1><p class="mu">${roundHours(total)}h in total, from the hours you set each day.</p>
     <div class="bar"><button class="btn g" id="pm">Previous month</button><button class="btn g" id="tm">This month</button><button class="btn g" id="nm">Next month</button></div>
     <div class="card"><div class="split">${slices.join("")}</div>${rows.join("")}</div>
+    <section class="card"><h2>Monthly consistency</h2><p>${summary}</p><p class="mu">Weeks count after their last day, in the month that day falls in.</p></section>
     <h2>Hours per day</h2><div class="dbars">${bars.join("")}</div>`;
   for (const [button, offset] of [["pm", -1], ["tm", 0], ["nm", 1]]) {
     container.querySelector("#" + button).onclick = () => {

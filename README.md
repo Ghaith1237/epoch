@@ -22,9 +22,17 @@ For deployment behind one trusted HTTPS reverse proxy that terminates TLS and se
 
 ## Planner storage
 
-Express generates each plan from validated onboarding settings. The plan includes an owner ID from the signed-in session, goals, arcs, dated weeks, daily tasks and hours, weekly budgets and deliverables, and activity counts. The browser requests the active plan after sign-in. Each edit sends a specific change to the server, which checks ownership and validation before saving. Refreshing or signing in on another device loads the confirmed plan.
+Express generates each plan from validated onboarding settings. The plan includes an owner ID from the signed-in session, goals, arcs, dated weeks, daily tasks and hours, weekly budgets and deliverables, and a finished flag on each week. The browser requests the active plan after sign-in. Each edit sends a specific change to the server, which checks ownership and validation before saving. Refreshing or signing in on another device loads the confirmed plan.
 
 Phase 1–3 browser data stays under its existing keys. Onboarding offers a download of the most recent previous account backup on this origin. Create a new plan to use permanent storage. Export works in Settings. Import is temporarily unavailable because the edit API accepts validated operations rather than uploaded plan documents. Reset requires two clicks and deletes only the signed-in user's active server plan.
+
+## Weekly progress
+
+Finish Week awards one segment after the week starts and all its tasks and deliverables are checked. Empty weeks cannot earn credit. Reopen a finished week to change required items. Recorded hours and budgets stay editable. The planning calendar uses America/Toronto for completion, goal credit, consistency and streaks. Older weeks without a finished flag start unfinished.
+
+Plan and arc percentages count explicitly finished weeks. A goal earns a segment independently when a started week has at least one item assigned to that goal and every such item is checked. Its percentage uses the full plan length. Monthly consistency counts weeks after their end date, in the month where they ended.
+
+The daily streak counts consecutive assigned dates with at least one currently checked daily task. Yesterday's streak stays visible until today ends. Unchecking or deleting the only completed task for a date removes that day from the streak.
 
 ## Project conventions
 

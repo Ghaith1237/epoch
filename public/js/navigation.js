@@ -1,5 +1,5 @@
 // Mount the planner header and keep its tab, profile and theme controls in sync.
-import { calculateStreak, calculateTaskProgress, weekTasks } from "./progress.js";
+import { calculateStreak, percentage, finishedWeekCount } from "./progress.js";
 
 export const tabNames = ["dashboard", "plan", "week", "stats"];
 
@@ -80,6 +80,6 @@ export function updateHeader(header, activeView, currentPlan) {
     indicator.style.width = activeButton.offsetWidth + "px";
     indicator.style.transform = `translateX(${activeButton.offsetLeft}px)`;
   }
-  const progress = calculateTaskProgress(currentPlan.weeks.flatMap(weekTasks));
-  header.querySelector("#meta").textContent = `${calculateStreak(currentPlan.activity)}-day streak · ${progress}% of plan`;
+  const progress = percentage(finishedWeekCount(currentPlan.weeks), currentPlan.weeks.length);
+  header.querySelector("#meta").textContent = `${calculateStreak(currentPlan)}-day streak · ${progress}% of plan`;
 }
