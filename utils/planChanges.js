@@ -148,4 +148,4 @@ function updateFocus(plan, body) {
   findRecord(plan.arcs, body.arcId).focus = body.focus;
 }
 
-module.exports = { setWeekCompletion, reject, fields, addTask, changeTask, deleteTask, updateHours, updateBudget, renameGoal, updateFocus };
+module.exports = { validText, findRecord, setWeekCompletion, reject, fields, addTask, changeTask, deleteTask, updateHours, updateBudget, renameGoal, updateFocus };

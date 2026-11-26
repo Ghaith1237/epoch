@@ -43,6 +43,19 @@ function validateOnboarding(settings) {
   return "";
 }
 
+// Onboarding and extension build identical, empty seven-day records.
+function createWeek(startDate, number, arcId) {
+  const weekStart = addDays(startDate, (number - 1) * 7);
+  const days = Array.from({ length: 7 }, (_, offset) => ({
+    date: addDays(weekStart, offset), tasks: [], hours: {},
+  }));
+  return {
+    id: randomUUID(), number, arcId,
+    startDate: weekStart, endDate: days[6].date,
+    completed: false, hoursBudget: 0, deliverables: [], days,
+  };
+}
+
 function generatePlan(settings, ownerId) {
   const { startDate, durationWeeks } = settings;
   const goals = settings.goals.map((name, index) => ({
@@ -56,15 +69,7 @@ function generatePlan(settings, ownerId) {
   const weeks = [];
   for (const arc of arcs) {
     for (let index = 0; index < arc.durationWeeks; index++) {
-      const weekStart = addDays(startDate, weeks.length * 7);
-      const days = Array.from({ length: 7 }, (_, offset) => ({
-        date: addDays(weekStart, offset), tasks: [], hours: {},
-      }));
-      weeks.push({
-        id: randomUUID(), number: weeks.length + 1, arcId: arc.id,
-        startDate: weekStart, endDate: days[6].date,
-        completed: false, hoursBudget: 0, deliverables: [], days,
-      });
+      weeks.push(createWeek(startDate, weeks.length + 1, arc.id));
     }
   }
   return {
@@ -73,4 +78,4 @@ function generatePlan(settings, ownerId) {
   };
 }
 
-module.exports = { validateOnboarding, generatePlan };
+module.exports = { validateOnboarding, generatePlan, createWeek };
