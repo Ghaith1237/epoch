@@ -373,6 +373,10 @@ button:focus-visible {
   cursor: grab;
   transition: opacity 0.2s;
 }
+.days .day > .dl > .task {
+  column-gap: 2px;
+  padding-inline: 2px;
+}
 .task.dragging {
   opacity: 0.35;
 }
