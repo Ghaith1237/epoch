@@ -1,4 +1,15 @@
 // Store complete plans in the private data directory of this Express process.
+
+//
+// CONFIGURATION
+// filename          - Path to the private plans.json file.
+//
+// CORE FUNCTIONS
+// savePlans()       - Safely persists the updated plans array.
+// readPlans()       - Reads, parses and checks stored plans.
+// initializePlans() - Creates missing storage and verifies existing data.
+//
+
 const fs = require("node:fs");
 const path = require("node:path");
 const { dataDirectory, writePrivateJson } = require("./privateStorage");

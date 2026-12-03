@@ -1,5 +1,16 @@
 // Shared HTML escaping, toast messages and the original planner transitions.
 
+//
+// MESSAGES AND CONFIRMATION
+// escapeHtml()        - Makes user text safe to include in HTML.
+// confirmDeletion()   - Asks the user to confirm a destructive action.
+// showToast()         - Displays a short message.
+//
+// ANIMATION
+// animateView()       - Animates the switch to a planner view.
+// animateCompletion() - Animates a task's completion button.
+//
+
 // Use before interpolating text into markup. textContent is safe for text-only DOM updates.
 export function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) =>

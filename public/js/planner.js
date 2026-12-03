@@ -1,4 +1,14 @@
 // Look up dated weeks and days, and export a read-only JSON copy.
+
+//
+// PLAN DATES
+// weekIndexForDate() - Finds the week containing a given date.
+// getToday()         - Looks up today's week and daily record.
+//
+// PLAN BACKUPS
+// exportPlanData()   - Fetches a saved plan and downloads a JSON copy.
+//
+
 import { differenceInDays, todayDate } from "./dates.mjs";
 import { getPlan } from "./api.js";
 

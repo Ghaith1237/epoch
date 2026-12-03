@@ -1,4 +1,11 @@
 // Mount the planner header and keep its tab, profile and theme controls in sync.
+
+//
+// PLANNER HEADER
+// mountNavigation() - Connects the tabs, profile menu and theme switch.
+// updateHeader()    - Highlights the current tab and updates the plan summary.
+//
+
 import { referenceDate } from "./weekRules.mjs";
 import { calculateStreak, percentage, finishedWeekCount } from "./progress.js";
 

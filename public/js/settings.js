@@ -1,4 +1,12 @@
 // Render account settings and submit only the fields needed for each action.
+
+//
+// ACCOUNT SETTINGS
+// renderSettings()            - Loads account settings and connects the available controls.
+// bindAccountForm()           - Submits account changes and reports the result.
+// bindLeaderboardPreference() - Saves the user's choice about joining the rankings.
+//
+
 import { changeAccount, getAccount } from "./api.js";
 import { exportPlanData } from "./planner.js";
 import { confirmDeletion } from "./ui.js";

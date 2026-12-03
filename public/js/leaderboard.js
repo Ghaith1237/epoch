@@ -1,4 +1,11 @@
 // Show the shared rankings and explain how to participate.
+
+//
+// RANKINGS
+// renderLeaderboard() - Loads the leaderboard and shows how to join.
+// renderRankings()    - Displays the ranked entries.
+//
+
 import { getAccount, getLeaderboard } from "./api.js";
 
 // Load shared results and the caller's own consent preference for the eligibility hint.

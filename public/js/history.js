@@ -1,4 +1,10 @@
 // List the signed-in user's archives and fetch a full plan only when selected.
+
+//
+// PLAN HISTORY
+// renderHistory() - Lists archived plans and lets the user open, export or delete one.
+//
+
 import { changePlan, getHistory, getPlan } from "./api.js";
 import { displayDate } from "./dates.mjs";
 import { planningDate } from "./weekRules.mjs";

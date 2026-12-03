@@ -1,4 +1,11 @@
 // Render today's portion of the signed-in user's plan using the shared Week controls.
+
+//
+// DAILY OVERVIEW
+// remainingPlanDays() - Counts scheduled days left, including today.
+// renderDashboard()   - Shows today's tasks and hours or a read-only archive summary.
+//
+
 import { differenceInDays, displayDate, todayDate } from "./dates.mjs";
 import { getToday } from "./planner.js";
 import { referenceDate } from "./weekRules.mjs";

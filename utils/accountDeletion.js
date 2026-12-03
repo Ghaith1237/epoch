@@ -1,4 +1,19 @@
 // Recover a two-file account deletion if Express stops between the writes.
+
+//
+// CONFIGURATION
+// recoveryFile - Path to the temporary account deletion journal.
+//
+// CORE FUNCTIONS
+// recoverAccountDeletion() - Checks interrupted deletions,
+//                            restores missing plans if the account
+//                            still exists, and removes the journal.
+//
+// removeAccount()          - Creates recovery journal, deletes the
+//                            account and its plans, rolls back failed
+//                            deletions and cleans up the journal.
+//
+
 const fs = require("node:fs");
 const path = require("node:path");
 const { readUsers, writeUsers } = require("./users");
@@ -10,7 +25,9 @@ const recoveryFile = path.join(dataDirectory, "account-deletion.json");
 // The presence of the user record decides whether deletion committed.
 function recoverAccountDeletion() {
   if (!fs.existsSync(recoveryFile)) return;
-  const { userId, removedPlans } = JSON.parse(fs.readFileSync(recoveryFile, "utf8"));
+  const { userId, removedPlans } = JSON.parse(
+    fs.readFileSync(recoveryFile, "utf8"),
+  );
   if (readUsers().some((account) => account.id === userId)) {
     const plans = readPlans();
     // Add back only missing records so a retry cannot produce duplicates.

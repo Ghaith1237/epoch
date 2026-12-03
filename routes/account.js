@@ -1,8 +1,41 @@
 // Update only the signed-in account and coordinate deletion of its private plans.
+
+//
+// VALIDATION AND SECURITY HELPERS
+// fail()                       - Throws an HTTP-friendly error.
+// requireFields()              - Requires exact request properties.
+// accountDetails()             - Returns safe account information.
+// verifyCurrentPassword()      - Verifies the current password.
+// readCurrentAccountForWrite() - Rechecks account after async operations.
+//
+// ROUTER AND SESSION MANAGEMENT
+// createAccountRouter() - Creates the authenticated account API.
+// signOut()             - Destroys session, clears cookie and
+//                         returns redirect destination.
+//
+// ACCOUNT ROUTES (/api/account)
+// GET    /            - Retrieve account settings.
+// PATCH  /name        - Change display name.
+// PATCH  /leaderboard - Update leaderboard participation.
+// PATCH  /email       - Verify password and change email.
+// PATCH  /password    - Change password hash, increment
+//                       sessionVersion and sign out.
+// DELETE /            - Verify password, delete account and plans.
+//
+// ERROR HANDLER
+// Returns expected validation errors and hides internal errors.
+//
+
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const {
-  requireLogin, verifyCsrf, textField, normalizeEmail, validEmail, passwordError, passwordCost,
+  requireLogin,
+  verifyCsrf,
+  textField,
+  normalizeEmail,
+  validEmail,
+  passwordError,
+  passwordCost,
 } = require("../auth");
 const { readUsers, writeUsers } = require("../utils/users");
 const { removeAccount } = require("../utils/accountDeletion");
@@ -14,19 +47,31 @@ function fail(message, status = 400) {
 
 // Each endpoint controls which properties the browser is allowed to supply.
 function requireFields(body, names) {
-  if (!body || Object.keys(body).length !== names.length ||
-      !names.every((name) => Object.hasOwn(body, name))) fail("Unexpected or missing fields.");
+  if (
+    !body ||
+    Object.keys(body).length !== names.length ||
+    !names.every((name) => Object.hasOwn(body, name))
+  )
+    fail("Unexpected or missing fields.");
 }
 
 // Send only the settings page's fields. Password hashes stay on the server.
 function accountDetails(account) {
-  return { name: account.name, email: account.email, leaderboardEnabled: account.leaderboardEnabled === true };
+  return {
+    name: account.name,
+    email: account.email,
+    leaderboardEnabled: account.leaderboardEnabled === true,
+  };
 }
 
 // Require the current credential for sensitive changes even when a session exists.
 async function verifyCurrentPassword(account, value) {
   const password = textField(value);
-  if (!password || bcrypt.truncates(password) || !(await bcrypt.compare(password, account.passwordHash))) {
+  if (
+    !password ||
+    bcrypt.truncates(password) ||
+    !(await bcrypt.compare(password, account.passwordHash))
+  ) {
     fail("The current password is incorrect.");
   }
 }
@@ -50,14 +95,17 @@ function createAccountRouter(cookieName, cookieOptions) {
     next();
   });
   router.use(requireLogin);
-  router.get("/", (request, response) => response.json(accountDetails(request.account)));
+  router.get("/", (request, response) =>
+    response.json(accountDetails(request.account)),
+  );
   router.use(verifyCsrf, express.json({ limit: "8kb" }));
 
   // -- Profile and participation updates --
   router.patch("/name", (request, response) => {
     requireFields(request.body, ["name"]);
     const name = textField(request.body.name).trim();
-    if (!name || name.length > 80) fail("Enter a name between 1 and 80 characters.");
+    if (!name || name.length > 80)
+      fail("Enter a name between 1 and 80 characters.");
     const { users, account } = readCurrentAccountForWrite(request);
     account.name = name;
     writeUsers(users);
@@ -68,7 +116,8 @@ function createAccountRouter(cookieName, cookieOptions) {
   router.patch("/leaderboard", (request, response) => {
     requireFields(request.body, ["leaderboardEnabled"]);
     const { leaderboardEnabled } = request.body;
-    if (typeof leaderboardEnabled !== "boolean") fail("Choose whether to appear on the leaderboard.");
+    if (typeof leaderboardEnabled !== "boolean")
+      fail("Choose whether to appear on the leaderboard.");
     const { users, account } = readCurrentAccountForWrite(request);
     account.leaderboardEnabled = leaderboardEnabled;
     writeUsers(users);
@@ -101,9 +150,16 @@ function createAccountRouter(cookieName, cookieOptions) {
 
   // Change the hash and session version together so earlier sessions expire.
   router.patch("/password", async (request, response) => {
-    requireFields(request.body, ["currentPassword", "password", "confirmPassword"]);
+    requireFields(request.body, [
+      "currentPassword",
+      "password",
+      "confirmPassword",
+    ]);
     const password = textField(request.body.password);
-    const error = passwordError(password, textField(request.body.confirmPassword));
+    const error = passwordError(
+      password,
+      textField(request.body.confirmPassword),
+    );
     if (error) fail(error);
     await verifyCurrentPassword(request.account, request.body.currentPassword);
     const passwordHash = await bcrypt.hash(password, passwordCost);
@@ -117,7 +173,8 @@ function createAccountRouter(cookieName, cookieOptions) {
   // The recovery helper coordinates both JSON files before the session ends.
   router.delete("/", async (request, response) => {
     requireFields(request.body, ["currentPassword", "confirmed"]);
-    if (request.body.confirmed !== true) fail("Confirm permanent account deletion.");
+    if (request.body.confirmed !== true)
+      fail("Confirm permanent account deletion.");
     await verifyCurrentPassword(request.account, request.body.currentPassword);
     const { users, account } = readCurrentAccountForWrite(request);
     removeAccount(users, account);
@@ -127,12 +184,22 @@ function createAccountRouter(cookieName, cookieOptions) {
   // Only expected validation errors are safe to return. Log unexpected storage errors locally.
   router.use((error, request, response, next) => {
     if (response.headersSent) return next(error);
-    if (error.publicStatus) return response.status(error.publicStatus).json({ error: error.message });
-    if (error.type === "entity.parse.failed" || error.type === "entity.too.large") {
-      return response.status(error.status).json({ error: "Invalid account request." });
+    if (error.publicStatus)
+      return response.status(error.publicStatus).json({ error: error.message });
+    if (
+      error.type === "entity.parse.failed" ||
+      error.type === "entity.too.large"
+    ) {
+      return response
+        .status(error.status)
+        .json({ error: "Invalid account request." });
     }
     console.error("Account request failed:", error.message);
-    response.status(500).json({ error: "Could not save your account changes. Please try again." });
+    response
+      .status(500)
+      .json({
+        error: "Could not save your account changes. Please try again.",
+      });
   });
   return router;
 }

@@ -1,4 +1,31 @@
 // Coordinate the signed-in planner, onboarding, storage and office.
+
+//
+// STORAGE AND STATE
+// readStorage()      - Safely reads browser localStorage.
+// viewedPlan()       - Returns archived or active plan.
+//
+// SAVING AND SYNCHRONIZATION
+// save()             - Queues API modifications and updates
+//                      state using confirmed server data.
+// refreshAfterSave() - Refreshes UI while preserving drafts,
+//                      focus and unfinished input.
+//
+// PLAN AND VIEW MANAGEMENT
+// openPlan()         - Opens an active or archived plan.
+// resetViewState()   - Resets temporary interface selections.
+// initialWeek()      - Finds the appropriate starting week.
+//
+// NAVIGATION
+// navigate()         - Changes the current view and renders.
+// updateNavigation() - Updates the navigation header.
+//
+// RENDERING AND STARTUP
+// render()           - Selects and renders the appropriate view.
+// initialize()       - Loads the active plan from the backend
+//                      and handles loading or connection errors.
+//
+
 import { getActivePlan, changePlan } from "./api.js";
 import { referenceDate } from "./weekRules.mjs";
 import { renderHistory } from "./history.js";
@@ -9,7 +36,12 @@ import { getToday, weekIndexForDate } from "./planner.js";
 import { renderDashboard } from "./dashboard.js";
 import { mountNavigation, updateHeader, tabNames } from "./navigation.js";
 import { renderStats } from "./stats.js";
-import { animateStatus, animateView, initializeEffects, showToast } from "./ui.js";
+import {
+  animateStatus,
+  animateView,
+  initializeEffects,
+  showToast,
+} from "./ui.js";
 import { renderSettings } from "./settings.js";
 import { renderPlan, renderStatus, renderWeek } from "./views.js";
 
@@ -24,8 +56,11 @@ const pills = document.getElementById("pills");
 
 // Legacy browser plans are read for export only. Active edits go through the API.
 function readStorage(key) {
-  try { return localStorage.getItem(key); }
-  catch { return null; }
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
 }
 
 let activePlan = null;
@@ -40,7 +75,10 @@ function viewedPlan() {
 let activeView = "dashboard";
 // View selections and unfinished input context are local to this page.
 const state = {
-  weekIndex: 0, monthOffset: 0, selectedGoalId: "", openArcs: new Map(),
+  weekIndex: 0,
+  monthOffset: 0,
+  selectedGoalId: "",
+  openArcs: new Map(),
 };
 
 const savedTheme = readStorage(themeStorageKey);
@@ -52,7 +90,10 @@ const office = createOffice(document.getElementById("arena"), () => {
   const currentPlan = viewedPlan();
   if (!currentPlan) return [];
   const day = archivedPlan ? null : getToday(currentPlan).day;
-  return currentPlan.goals.map((goal) => ({ ...goal, hours: day?.hours[goal.id] || 0 }));
+  return currentPlan.goals.map((goal) => ({
+    ...goal,
+    hours: day?.hours[goal.id] || 0,
+  }));
 });
 
 // -- Saving and restoring the view --
@@ -95,14 +136,24 @@ function refreshAfterSave() {
   // goal name. Let its normal change/blur handler finish before rebuilding it.
   const focused = document.activeElement;
   const otherControls = "select, [contenteditable], input:not(.add input)";
-  const focusIndex = Array.from(main.querySelectorAll(otherControls)).indexOf(focused);
-  if (activePlan && focusIndex >= 0 &&
-      (focused.isContentEditable || (focused.matches("input") && focused.value !== focused.defaultValue))) {
-    focused.addEventListener("blur", () => {
-      setTimeout(() => {
-        if (focused.isConnected && queuedEdits === 0) refreshAfterSave();
-      }, 0);
-    }, { once: true });
+  const focusIndex = Array.from(main.querySelectorAll(otherControls)).indexOf(
+    focused,
+  );
+  if (
+    activePlan &&
+    focusIndex >= 0 &&
+    (focused.isContentEditable ||
+      (focused.matches("input") && focused.value !== focused.defaultValue))
+  ) {
+    focused.addEventListener(
+      "blur",
+      () => {
+        setTimeout(() => {
+          if (focused.isConnected && queuedEdits === 0) refreshAfterSave();
+        }, 0);
+      },
+      { once: true },
+    );
     updateNavigation();
     renderStatus(pills, activePlan);
     office.sync();
@@ -111,12 +162,18 @@ function refreshAfterSave() {
   // Save draft text and caret positions before replacing DOM nodes.
   const editors = Array.from(main.querySelectorAll(".add input"));
   const drafts = editors.map((field) => ({
-    text: field.value, goal: field.closest(".add").querySelector("select").value,
-    focused: field === document.activeElement, start: field.selectionStart, end: field.selectionEnd,
+    text: field.value,
+    goal: field.closest(".add").querySelector("select").value,
+    focused: field === document.activeElement,
+    start: field.selectionStart,
+    end: field.selectionEnd,
   }));
   // Restore focus on the matching replacement controls without scrolling.
   render();
-  if (focusIndex >= 0) main.querySelectorAll(otherControls)[focusIndex]?.focus({ preventScroll: true });
+  if (focusIndex >= 0)
+    main
+      .querySelectorAll(otherControls)
+      [focusIndex]?.focus({ preventScroll: true });
   main.querySelectorAll(".add input").forEach((field, index) => {
     const draft = drafts[index];
     if (!draft) return;
@@ -155,7 +212,12 @@ function initialWeek(plan) {
 }
 
 // -- Navigation and theme controls --
-const renderers = { dashboard: renderDashboard, plan: renderPlan, week: renderWeek, stats: renderStats };
+const renderers = {
+  dashboard: renderDashboard,
+  plan: renderPlan,
+  week: renderWeek,
+  stats: renderStats,
+};
 
 // Clear archive-only selections when entering account Settings or the History list.
 function navigate(view) {
@@ -169,13 +231,25 @@ function navigate(view) {
 }
 
 function updateNavigation() {
-  if (viewedPlan()) updateHeader(header, activeView, viewedPlan(), demoModeEnabled && activeView !== "leaderboard");
+  if (viewedPlan())
+    updateHeader(
+      header,
+      activeView,
+      viewedPlan(),
+      demoModeEnabled && activeView !== "leaderboard",
+    );
 }
 addEventListener("resize", updateNavigation);
 
 addEventListener("keydown", (event) => {
-  if (!viewedPlan() || event.metaKey || event.ctrlKey || event.altKey ||
-      event.target.closest?.("input,select,textarea,[contenteditable]")) return;
+  if (
+    !viewedPlan() ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.target.closest?.("input,select,textarea,[contenteditable]")
+  )
+    return;
   if (/^[1-4]$/.test(event.key)) navigate(tabNames[Number(event.key) - 1]);
 });
 
@@ -184,7 +258,10 @@ addEventListener("keydown", (event) => {
 function render() {
   // Rebuild the header only when the available planner tabs change.
   const currentPlan = viewedPlan();
-  if (!header.querySelector("#profile-button") || Boolean(header.querySelector("#tabs")) !== Boolean(currentPlan)) {
+  if (
+    !header.querySelector("#profile-button") ||
+    Boolean(header.querySelector("#tabs")) !== Boolean(currentPlan)
+  ) {
     mountNavigation(header, navigate, themeStorageKey, office);
     if (!currentPlan) header.querySelector("#tabs").remove();
     header.classList.toggle("without-plan", !currentPlan);
@@ -192,7 +269,12 @@ function render() {
   // Mount a fresh subtree so handlers from the old tab do not keep running.
   main.innerHTML = '<div class="v"></div>';
   const container = main.firstElementChild;
-  if (!currentPlan || archivedPlan || activeView === "history" || activeView === "leaderboard") {
+  if (
+    !currentPlan ||
+    archivedPlan ||
+    activeView === "history" ||
+    activeView === "leaderboard"
+  ) {
     pills.replaceChildren();
     delete pills.dataset.status;
   }
@@ -203,7 +285,9 @@ function render() {
   if (activeView === "settings") {
     updateNavigation();
     renderSettings(container, {
-      activePlan, demoModeEnabled, notify: showToast,
+      activePlan,
+      demoModeEnabled,
+      notify: showToast,
       setDemoMode(enabled) {
         demoModeEnabled = Boolean(activePlan && !archivedPlan && enabled);
         demoBadge.hidden = !demoModeEnabled;
@@ -220,8 +304,14 @@ function render() {
   if (activeView === "history") {
     updateNavigation();
     pending.then(() => {
-      if (container.isConnected) renderHistory(container, openPlan, () => openPlan(activePlan),
-        activePlan ? "Back to active plan" : "Back to onboarding", showToast);
+      if (container.isConnected)
+        renderHistory(
+          container,
+          openPlan,
+          () => openPlan(activePlan),
+          activePlan ? "Back to active plan" : "Back to onboarding",
+          showToast,
+        );
     });
     return;
   }
@@ -229,25 +319,40 @@ function render() {
     updateNavigation();
     // Wait for any local plan edit so opening the board shows its confirmed result.
     pending.then(() => {
-      if (container.isConnected) renderLeaderboard(container, () => navigate("settings"), () => navigate("dashboard"));
+      if (container.isConnected)
+        renderLeaderboard(
+          container,
+          () => navigate("settings"),
+          () => navigate("dashboard"),
+        );
     });
     return;
   }
   if (!currentPlan) {
     renderOnboarding(container, {
-      legacyBackup: readStorage(planStorageKey) || readStorage(legacyStorageKey),
+      legacyBackup:
+        readStorage(planStorageKey) || readStorage(legacyStorageKey),
       onPlan: openPlan,
     });
     return;
   }
   if (archivedPlan) {
-    container.insertAdjacentHTML("beforebegin", `<div class="bar archive-banner"><b>Archived · Read-only</b>
-      <button class="btn g" data-home>${homeLabel}</button><button class="btn g" data-history>Back to History</button></div>`);
+    container.insertAdjacentHTML(
+      "beforebegin",
+      `<div class="bar archive-banner"><b>Archived · Read-only</b>
+      <button class="btn g" data-home>${homeLabel}</button><button class="btn g" data-history>Back to History</button></div>`,
+    );
     main.querySelector("[data-home]").onclick = () => openPlan(activePlan);
     main.querySelector("[data-history]").onclick = () => navigate("history");
   }
   renderers[activeView](container, {
-    plan: currentPlan, state, save, render, navigate, notify: showToast, demoModeEnabled,
+    plan: currentPlan,
+    state,
+    save,
+    render,
+    navigate,
+    notify: showToast,
+    demoModeEnabled,
   });
   updateNavigation();
   if (!archivedPlan && renderStatus(pills, currentPlan)) animateStatus(pills);
@@ -256,13 +361,15 @@ function render() {
 
 // Only a successful empty response opens onboarding.
 async function initialize() {
-  main.innerHTML = '<section class="card" role="status">Loading your plan…</section>';
+  main.innerHTML =
+    '<section class="card" role="status">Loading your plan…</section>';
   try {
     const plan = await getActivePlan();
     if (plan) openPlan(plan);
     else render();
   } catch (error) {
-    main.innerHTML = '<section class="card"><p role="alert"></p><button class="btn">Retry</button> <a href="/login">Sign in</a></section>';
+    main.innerHTML =
+      '<section class="card"><p role="alert"></p><button class="btn">Retry</button> <a href="/login">Sign in</a></section>';
     main.querySelector("p").textContent = error.message;
     main.querySelector("button").onclick = initialize;
   }

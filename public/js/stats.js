@@ -1,4 +1,16 @@
 // Numeric hour totals, budget feedback and calendar-month statistics.
+
+//
+// RECORDED HOURS
+// calculateWeekHours() - Adds up recorded hours for a week or a single goal.
+// renderDayHours()     - Builds the daily hours fields for each goal.
+// renderWeekBudget()   - Shows the week's budget and recorded hours.
+//
+// MONTHLY STATISTICS
+// getMonthlyHours()    - Totals recorded hours by goal for the selected month.
+// renderStats()        - Shows the monthly charts and month controls.
+//
+
 import { referenceDate } from "./weekRules.mjs";
 import { monthlyConsistency, percentage } from "./progress.js";
 import { displayDate } from "./dates.mjs";

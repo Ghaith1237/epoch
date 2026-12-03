@@ -1,4 +1,20 @@
 // Render the existing planner tabs using a flat array of dated weeks.
+
+//
+// weekSegments()  - Generates clickable progress segments.
+// renderPlan()    - Renders plan, goals, arcs and progress.
+//
+// TASK CARDS
+// dailyCard()       - Generates daily tasks and hours.
+// deliverableCard() - Generates weekly deliverables.
+// bindTaskCards()   - Attaches task and hours handlers.
+//
+// WEEK AND STATUS
+// renderWeek()   - Renders selected week, completion,
+//                  navigation and budget controls.
+// renderStatus() - Updates the office status pills.
+//
+
 import { displayDate, todayDate } from "./dates.mjs";
 import { getToday, weekIndexForDate } from "./planner.js";
 import { percentage, finishedWeekCount, goalHasCredit } from "./progress.js";
@@ -11,10 +27,18 @@ import { animateCompletion, escapeHtml } from "./ui.js";
 const monthDay = { month: "short", day: "numeric" };
 
 // Each button keeps its original week index, including gaps in credit.
-function weekSegments(weeks, credited, currentWeek, label, color = "var(--ac)") {
+function weekSegments(
+  weeks,
+  credited,
+  currentWeek,
+  label,
+  color = "var(--ac)",
+) {
   const buttons = weeks.map((week, index) => {
     const status = credited[index] ? "credited" : "uncredited";
-    const description = escapeHtml(`${label}, week ${week.number}, ${week.startDate} to ${week.endDate}, ${status}`);
+    const description = escapeHtml(
+      `${label}, week ${week.number}, ${week.startDate} to ${week.endDate}, ${status}`,
+    );
     return `<button class="segment ${status}" data-week="${week.number - 1}"
       ${week === currentWeek ? 'aria-current="date"' : ""} title="${description}" aria-label="${description}"></button>`;
   });
@@ -22,17 +46,29 @@ function weekSegments(weeks, credited, currentWeek, label, color = "var(--ac)") 
 }
 
 // Plan overview, week links and inline goal/arc notes
-export function renderPlan(container, { plan, state, save, navigate, notify, demoModeEnabled }) {
+export function renderPlan(
+  container,
+  { plan, state, save, navigate, notify, demoModeEnabled },
+) {
   const today = referenceDate(plan);
   const currentWeek = plan.weeks[weekIndexForDate(plan, today)];
   // Apply the preview to display values only. Real counts and credit rules stay intact.
   const finished = finishedWeekCount(plan.weeks);
-  const planCredits = plan.weeks.map((week) => demoModeEnabled || week.completed);
-  const planProgress = demoModeEnabled ? 100 : percentage(finished, plan.weeks.length);
+  const planCredits = plan.weeks.map(
+    (week) => demoModeEnabled || week.completed,
+  );
+  const planProgress = demoModeEnabled
+    ? 100
+    : percentage(finished, plan.weeks.length);
   // Each goal divides credited weeks by the entire plan, independent of Finish Week.
   const goalRows = plan.goals.map((goal) => {
-    const credits = plan.weeks.map((week) => demoModeEnabled || goalHasCredit(week, goal.id, today));
-    const progress = percentage(credits.filter(Boolean).length, plan.weeks.length);
+    const credits = plan.weeks.map(
+      (week) => demoModeEnabled || goalHasCredit(week, goal.id, today),
+    );
+    const progress = percentage(
+      credits.filter(Boolean).length,
+      plan.weeks.length,
+    );
     return `<div class="goal">
       <span class="gn" contenteditable="plaintext-only" aria-label="Goal name" data-goal="${goal.id}"
         style="border-left:3px solid ${goal.color};padding-left:10px">${escapeHtml(goal.name)}</span>
@@ -44,7 +80,9 @@ export function renderPlan(container, { plan, state, save, navigate, notify, dem
   const arcCards = [];
   for (const arc of plan.arcs) {
     const weeks = plan.weeks.filter((week) => week.arcId === arc.id);
-    const arcProgress = demoModeEnabled ? 100 : percentage(finishedWeekCount(weeks), weeks.length);
+    const arcProgress = demoModeEnabled
+      ? 100
+      : percentage(finishedWeekCount(weeks), weeks.length);
     const arcCredits = weeks.map((week) => demoModeEnabled || week.completed);
     const links = [];
     for (const week of weeks) {
@@ -66,9 +104,10 @@ export function renderPlan(container, { plan, state, save, navigate, notify, dem
 
   let position = `Week ${currentWeek?.number} of ${plan.durationWeeks}`;
   if (!currentWeek) {
-    position = today < plan.startDate
-      ? "Starts " + displayDate(plan.startDate)
-      : "Ended " + displayDate(plan.weeks.at(-1).endDate);
+    position =
+      today < plan.startDate
+        ? "Starts " + displayDate(plan.startDate)
+        : "Ended " + displayDate(plan.weeks.at(-1).endDate);
   }
   container.innerHTML = `
     <h1 class="hero">${escapeHtml(plan.name)}</h1><p class="mu">${position}</p>
@@ -87,8 +126,10 @@ export function renderPlan(container, { plan, state, save, navigate, notify, dem
   // Archives keep navigation but disable editors. The server also enforces read-only access.
   if (plan.status === "active") mountPlanEditor(container, plan, save);
   else {
-    for (const field of container.querySelectorAll("[contenteditable]")) field.contentEditable = "false";
-    for (const input of container.querySelectorAll(".af")) input.readOnly = true;
+    for (const field of container.querySelectorAll("[contenteditable]"))
+      field.contentEditable = "false";
+    for (const input of container.querySelectorAll(".af"))
+      input.readOnly = true;
   }
 
   for (const field of container.querySelectorAll("[data-goal]")) {
@@ -96,7 +137,10 @@ export function renderPlan(container, { plan, state, save, navigate, notify, dem
       const goal = plan.goals.find((entry) => entry.id === field.dataset.goal);
       const name = field.textContent.trim();
       if (name === goal.name) return;
-      const duplicate = plan.goals.some((entry) => entry !== goal && entry.name.toLowerCase() === name.toLowerCase());
+      const duplicate = plan.goals.some(
+        (entry) =>
+          entry !== goal && entry.name.toLowerCase() === name.toLowerCase(),
+      );
       if (!name || name.length > 80 || duplicate) {
         field.textContent = goal.name;
         return notify("Use a unique goal name of up to 80 characters.");
@@ -114,7 +158,12 @@ export function renderPlan(container, { plan, state, save, navigate, notify, dem
       toggle.setAttribute("aria-expanded", open);
     };
     card.querySelector(".af").onchange = (event) => {
-      save("/focus", "PATCH", { arcId: arc.id, focus: event.target.value }, "Saved");
+      save(
+        "/focus",
+        "PATCH",
+        { arcId: arc.id, focus: event.target.value },
+        "Saved",
+      );
     };
   }
 }
@@ -122,7 +171,8 @@ export function renderPlan(container, { plan, state, save, navigate, notify, dem
 // Week and Dashboard share the same task cards and hour inputs.
 function dailyCard(day, context, title, subtitle = "") {
   const { plan, state } = context;
-  const highlightedDate = plan.status === "archived" ? referenceDate(plan) : todayDate();
+  const highlightedDate =
+    plan.status === "archived" ? referenceDate(plan) : todayDate();
   const currentDayClass = day.date === highlightedDate ? "today" : "";
   return `<div class="day ${currentDayClass}" data-day="${day.date}">
     <div><div class="dn">${title}</div>${subtitle ? `<div class="mu">${subtitle}</div>` : ""}</div>
@@ -155,11 +205,24 @@ export function bindTaskCards(container, week, days, context) {
 
     for (const input of card.querySelectorAll("[data-hours-goal]")) {
       input.onchange = () => {
-        context.save("/hours", "PATCH", { goalId: input.dataset.hoursGoal, date: day.date, hours: Number(input.value) }, "", (confirmedPlan) => {
-          const confirmedWeek = confirmedPlan.weeks[week.number - 1];
-          const excess = hoursOverBudget(confirmedWeek);
-          if (excess) context.notify(`Over your ${confirmedWeek.hoursBudget}h week by ${excess}h`);
-        });
+        context.save(
+          "/hours",
+          "PATCH",
+          {
+            goalId: input.dataset.hoursGoal,
+            date: day.date,
+            hours: Number(input.value),
+          },
+          "",
+          (confirmedPlan) => {
+            const confirmedWeek = confirmedPlan.weeks[week.number - 1];
+            const excess = hoursOverBudget(confirmedWeek);
+            if (excess)
+              context.notify(
+                `Over your ${confirmedWeek.hoursBudget}h week by ${excess}h`,
+              );
+          },
+        );
       };
     }
   }
@@ -172,8 +235,14 @@ export function renderWeek(container, context) {
   const week = plan.weeks[index];
   const arc = plan.arcs.find((entry) => entry.id === week.arcId);
   const todayIndex = weekIndexForDate(plan, referenceDate(plan));
-  const cards = week.days.map((day) => dailyCard(day, context,
-    displayDate(day.date, { weekday: "short" }), displayDate(day.date, monthDay)));
+  const cards = week.days.map((day) =>
+    dailyCard(
+      day,
+      context,
+      displayDate(day.date, { weekday: "short" }),
+      displayDate(day.date, monthDay),
+    ),
+  );
   const daily = week.days.flatMap((day) => day.tasks);
   // Share the server's eligibility logic so the disabled button can explain why.
   const reason = finishBlockReason(week);
@@ -196,11 +265,22 @@ export function renderWeek(container, context) {
   const completionButton = container.querySelector("#week-completion");
   completionButton.onclick = () => {
     completionButton.disabled = true;
-    save(`/weeks/${week.id}/${action}`, "POST", undefined, week.completed ? "Week reopened" : "Week finished", () => {
-      if (!week.completed && completionButton.isConnected) animateCompletion(completionButton);
-    });
+    save(
+      `/weeks/${week.id}/${action}`,
+      "POST",
+      undefined,
+      week.completed ? "Week reopened" : "Week finished",
+      () => {
+        if (!week.completed && completionButton.isConnected)
+          animateCompletion(completionButton);
+      },
+    );
   };
-  for (const [button, destination] of [["pv", index - 1], ["nx", index + 1], ["nw", todayIndex]]) {
+  for (const [button, destination] of [
+    ["pv", index - 1],
+    ["nx", index + 1],
+    ["nw", todayIndex],
+  ]) {
     container.querySelector("#" + button).onclick = () => {
       state.weekIndex = destination;
       render();
@@ -208,16 +288,29 @@ export function renderWeek(container, context) {
   }
   if (plan.status === "archived") {
     completionButton.nextElementSibling?.remove();
-    for (const element of container.querySelectorAll(".add, #cp, #week-completion")) element.remove();
-    for (const input of container.querySelectorAll("input, .task button")) input.disabled = true;
-    for (const row of container.querySelectorAll(".task")) row.draggable = false;
+    for (const element of container.querySelectorAll(
+      ".add, #cp, #week-completion",
+    ))
+      element.remove();
+    for (const input of container.querySelectorAll("input, .task button"))
+      input.disabled = true;
+    for (const row of container.querySelectorAll(".task"))
+      row.draggable = false;
     return;
   }
   container.querySelector("#tot").onchange = (event) => {
-    save("/budget", "PATCH", { weekId: week.id, hours: Number(event.target.value) });
+    save("/budget", "PATCH", {
+      weekId: week.id,
+      hours: Number(event.target.value),
+    });
   };
   container.querySelector("#cp").onclick = () => {
-    save("/budget", "PATCH", { weekId: week.id, hours: plan.weeks[index - 1].hoursBudget }, "Copied from last week");
+    save(
+      "/budget",
+      "PATCH",
+      { weekId: week.id, hours: plan.weeks[index - 1].hoursBudget },
+      "Copied from last week",
+    );
   };
   bindTaskCards(container, week, week.days, context);
 }
@@ -250,13 +343,27 @@ export function renderStatus(container, plan) {
     : ["var(--mu)", "IDLE", "No hours planned today"];
   const taskPill = completed
     ? ["var(--ok)", "TASK COMPLETE", `${completed} checked off today`]
-    : ["var(--mu)", "TASKS", remaining ? "None checked off yet" : "None added for today"];
+    : [
+        "var(--mu)",
+        "TASKS",
+        remaining ? "None checked off yet" : "None added for today",
+      ];
   let budgetPill = ["var(--ok)", "ALL CLEAR", "Nothing left for today"];
-  if (excess) budgetPill = ["var(--hot)", "OVER BUDGET", `${excess}h above this week's hours`];
-  else if (remaining) budgetPill = ["#F5B83D", "WAITING ON YOU", `${remaining} left today`];
+  if (excess)
+    budgetPill = [
+      "var(--hot)",
+      "OVER BUDGET",
+      `${excess}h above this week's hours`,
+    ];
+  else if (remaining)
+    budgetPill = ["#F5B83D", "WAITING ON YOU", `${remaining} left today`];
 
-  const html = [activityPill, taskPill, budgetPill].map(([color, title, message]) =>
-    `<div class="pl" style="--c:${color}"><i></i><b>${title}</b><span>${escapeHtml(message)}</span></div>`).join("");
+  const html = [activityPill, taskPill, budgetPill]
+    .map(
+      ([color, title, message]) =>
+        `<div class="pl" style="--c:${color}"><i></i><b>${title}</b><span>${escapeHtml(message)}</span></div>`,
+    )
+    .join("");
   if (html === container.dataset.status) return false;
   container.dataset.status = html;
   container.innerHTML = html;

@@ -1,4 +1,11 @@
 // Derive week progress, monthly consistency and daily streaks from confirmed plan data.
+
+//
+// PROGRESS
+// goalHasCredit()      - Checks whether all assigned work for a goal is done that week.
+// monthlyConsistency() - Counts elapsed and finished weeks for the selected month.
+//
+
 import { weekItems } from "./weekRules.mjs";
 import { elapsedWeeks, finishedWeekCount } from "./progressRules.mjs";
 export { calculateStreak, finishedWeekCount } from "./progressRules.mjs";

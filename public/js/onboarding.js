@@ -1,4 +1,11 @@
 // The onboarding form collects plan settings and sends them to Express.
+
+//
+// PLAN SETUP
+// distributeWeeks()  - Divides the plan's weeks evenly across its arcs.
+// renderOnboarding() - Builds the setup form and submits the new plan.
+//
+
 import { createPlan } from "./api.js";
 import { addDays, displayDate, isCalendarDate, todayDate } from "./dates.mjs";
 import { downloadBackup } from "./planner.js";

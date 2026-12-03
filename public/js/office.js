@@ -2,13 +2,59 @@
 // The planner supplies goal information through a callback. The office owns
 // the grid, movement and rendering state without writing planner data.
 // Return sync for goal changes and refresh for theme changes.
+
+//
+// ROOM GENERATION & DRAWING
+// layoutRandom()       - Seeded randomness for repeatable layouts.
+// drawRectangle()      - Draws rectangles on the selected canvas.
+// markBlockedTile()    - Marks a tile as an obstacle for BFS.
+// addSeat()            - Registers a seat and its occupant.
+// drawChair()          - Draws a chair and registers it as a seat.
+// drawPlant()          - Draws a plant and blocks its tile.
+// drawRoom()           - Generates rooms, furniture, walls and entrances.
+//
+// PATHFINDING & DESTINATIONS
+// findPath()           - BFS shortest path avoiding static obstacles.
+// randomWalkableTile() - Finds a random unblocked destination.
+// preferredSeat()      - Chooses seat type based on goal hours and probability.
+// chooseDestination()  - Selects destination, manages reservations and calls BFS.
+//
+// CHARACTER BEHAVIOR & RENDERING
+// updateCharacter()    - Handles states, timers, movement and direction.
+// drawCharacter()      - Draws the sprite and walking/sitting poses.
+// drawScene()          - Copies cached background, draws monitors and characters.
+// themeColor()         - Converts and caches room colors for light mode.
+// drawLabels()         - Draws goal names and reduces label overlap.
+//
+// GOAL SYNCHRONIZATION
+// spawnCharacter()     - Creates, places and registers a character.
+// assignGoal()         - Assigns goal ID, name, hours and shirt color.
+// syncGoals()          - Updates characters and adjusts population.
+//
+// INITIALIZATION & ANIMATION
+// buildOfficeLayout()  - Rebuilds grid, rooms, obstacles and population.
+// resizeOffice()       - Adjusts canvas dimensions and rebuilds layout.
+// animateFrame()       - Updates characters and schedules the next frame.
+//
+// PUBLIC METHODS
+// sync()              - Updates goal characters without rebuilding rooms.
+// refresh()           - Rebuilds the entire office layout.
+//
+
 export function createOffice(canvas, getGoals) {
   // -- Canvas, palette and scene state --
   // The 2D context draws rectangles and text. Each grid tile spans 16 canvas pixels.
   const canvasContext = canvas.getContext("2d"),
     TILE_SIZE = 16,
     skinColors = ["#f2c9a0", "#d9a273", "#a9704a", "#6b4429"],
-    hairColors = ["#22d3ee", "#8b5cf6", "#ff6b4a", "#1b1b26", "#e8e8f0", "#f5b83d"],
+    hairColors = [
+      "#22d3ee",
+      "#8b5cf6",
+      "#ff6b4a",
+      "#1b1b26",
+      "#e8e8f0",
+      "#f5b83d",
+    ],
     shirtColors = [
       "#22d3ee",
       "#a78bfa",
@@ -39,7 +85,7 @@ export function createOffice(canvas, getGoals) {
   const themeColorCache = {};
   // A fixed seed means resizing gives the same room sequence.
   function layoutRandom() {
-    layoutSeed = layoutSeed * 16807 % 2147483647;
+    layoutSeed = (layoutSeed * 16807) % 2147483647;
     return layoutSeed / 2147483647;
   }
 
@@ -64,7 +110,13 @@ export function createOffice(canvas, getGoals) {
     const pixelX = tileX * TILE_SIZE,
       pixelY = tileY * TILE_SIZE;
     drawRectangle(pixelX + 3, pixelY + 4, 10, 9, "#3d3178");
-    drawRectangle(pixelX + 3, facing == "u" ? pixelY + 11 : pixelY + 3, 10, 3, "#5b49b8");
+    drawRectangle(
+      pixelX + 3,
+      facing == "u" ? pixelY + 11 : pixelY + 3,
+      10,
+      3,
+      "#5b49b8",
+    );
     addSeat(tileX, tileY, facing, kind, desk);
   }
   // Layer a pot and leaves, then mark the occupied tile as an obstacle.
@@ -96,9 +148,11 @@ export function createOffice(canvas, getGoals) {
         const pixelX = tileX * TILE_SIZE,
           pixelY = tileY * TILE_SIZE;
         drawRectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, floorColors[0]);
-        if (type == "lounge") drawRectangle(pixelX, pixelY + 7, TILE_SIZE, 1, floorColors[1]);
+        if (type == "lounge")
+          drawRectangle(pixelX, pixelY + 7, TILE_SIZE, 1, floorColors[1]);
         else if (type == "meet") {
-          if ((tileX + tileY) & 1) drawRectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, floorColors[1]);
+          if ((tileX + tileY) & 1)
+            drawRectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, floorColors[1]);
         } else {
           drawRectangle(pixelX, pixelY, TILE_SIZE, 1, floorColors[1]);
           drawRectangle(pixelX, pixelY, 1, TILE_SIZE, floorColors[1]);
@@ -106,19 +160,35 @@ export function createOffice(canvas, getGoals) {
       }
     for (let tileY = originY; tileY < originY + roomHeight; tileY++)
       for (let tileX = originX; tileX < originX + roomWidth; tileX++) {
-        if (!(tileX == originX || tileX == originX + roomWidth - 1 || tileY == originY || tileY == originY + roomHeight - 1))
+        if (
+          !(
+            tileX == originX ||
+            tileX == originX + roomWidth - 1 ||
+            tileY == originY ||
+            tileY == originY + roomHeight - 1
+          )
+        )
           continue;
         const pixelX = tileX * TILE_SIZE,
           pixelY = tileY * TILE_SIZE;
         // Leave two tiles walkable at the bottom entrance so paths can reach the interior.
-        if (tileY == originY + roomHeight - 1 && (tileX == originX + 4 || tileX == originX + 5)) {
+        if (
+          tileY == originY + roomHeight - 1 &&
+          (tileX == originX + 4 || tileX == originX + 5)
+        ) {
           drawRectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, "#1b2133");
           continue;
         }
         if (tileY == originY) {
           drawRectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, "#1f2536");
           drawRectangle(pixelX, pixelY, TILE_SIZE, 3, "#2d3550");
-          drawRectangle(pixelX, pixelY + TILE_SIZE - 3, TILE_SIZE, 3, "#0f1220");
+          drawRectangle(
+            pixelX,
+            pixelY + TILE_SIZE - 3,
+            TILE_SIZE,
+            3,
+            "#0f1220",
+          );
         } else {
           drawRectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, "#191e2c");
           drawRectangle(pixelX, pixelY, TILE_SIZE, 3, "#2d3550");
@@ -156,7 +226,13 @@ export function createOffice(canvas, getGoals) {
           pixelX = tileX * TILE_SIZE,
           pixelY = tileY * TILE_SIZE,
           desk = { x: pixelX + 2, y: pixelY - 2 };
-        drawRectangle(pixelX, pixelY + 2, 2 * TILE_SIZE, TILE_SIZE - 3, "#2a3044");
+        drawRectangle(
+          pixelX,
+          pixelY + 2,
+          2 * TILE_SIZE,
+          TILE_SIZE - 3,
+          "#2a3044",
+        );
         drawRectangle(pixelX, pixelY + 2, 2 * TILE_SIZE, 2, "#3b4466");
         drawRectangle(pixelX + TILE_SIZE + 3, pixelY + 6, 7, 4, "#e5e7eb");
         drawRectangle(pixelX + TILE_SIZE + 9, pixelY + 4, 3, 3, "#ff6b4a");
@@ -172,7 +248,13 @@ export function createOffice(canvas, getGoals) {
       const [tileX, tileY] = interiorTile(2, 1),
         pixelX = tileX * TILE_SIZE,
         pixelY = tileY * TILE_SIZE;
-      drawRectangle(pixelX + 1, pixelY + 2, 4 * TILE_SIZE - 2, 2 * TILE_SIZE - 4, "#262d44");
+      drawRectangle(
+        pixelX + 1,
+        pixelY + 2,
+        4 * TILE_SIZE - 2,
+        2 * TILE_SIZE - 4,
+        "#262d44",
+      );
       drawRectangle(pixelX + 1, pixelY + 2, 4 * TILE_SIZE - 2, 2, "#3a4466");
       drawRectangle(pixelX + 20, pixelY + 12, 10, 6, "#e5e7eb");
       drawRectangle(pixelX + 40, pixelY + 16, 5, 4, "#22d3ee");
@@ -189,15 +271,52 @@ export function createOffice(canvas, getGoals) {
         pixelX = tileX * TILE_SIZE,
         pixelY = tileY * TILE_SIZE;
       drawRectangle(pixelX, pixelY, 4 * TILE_SIZE, 3 * TILE_SIZE, "#2b1f45");
-      drawRectangle(pixelX + 2, pixelY + 2, 4 * TILE_SIZE - 4, 3 * TILE_SIZE - 4, "#3b2a66");
-      drawRectangle(pixelX + 6, pixelY + 6, 4 * TILE_SIZE - 12, 3 * TILE_SIZE - 12, "#4a3585");
+      drawRectangle(
+        pixelX + 2,
+        pixelY + 2,
+        4 * TILE_SIZE - 4,
+        3 * TILE_SIZE - 4,
+        "#3b2a66",
+      );
+      drawRectangle(
+        pixelX + 6,
+        pixelY + 6,
+        4 * TILE_SIZE - 12,
+        3 * TILE_SIZE - 12,
+        "#4a3585",
+      );
       const [sofaTileX, sofaTileY] = interiorTile(2, 0);
-      drawRectangle(sofaTileX * TILE_SIZE, sofaTileY * TILE_SIZE + 3, 3 * TILE_SIZE, TILE_SIZE - 3, "#6d4bd6");
-      drawRectangle(sofaTileX * TILE_SIZE, sofaTileY * TILE_SIZE + 3, 3 * TILE_SIZE, 4, "#8b6cf0");
-      for (let i = 0; i < 3; i++) addSeat(sofaTileX + i, sofaTileY, "d", "lounge");
+      drawRectangle(
+        sofaTileX * TILE_SIZE,
+        sofaTileY * TILE_SIZE + 3,
+        3 * TILE_SIZE,
+        TILE_SIZE - 3,
+        "#6d4bd6",
+      );
+      drawRectangle(
+        sofaTileX * TILE_SIZE,
+        sofaTileY * TILE_SIZE + 3,
+        3 * TILE_SIZE,
+        4,
+        "#8b6cf0",
+      );
+      for (let i = 0; i < 3; i++)
+        addSeat(sofaTileX + i, sofaTileY, "d", "lounge");
       const [tableTileX, tableTileY] = interiorTile(3, 2);
-      drawRectangle(tableTileX * TILE_SIZE + 3, tableTileY * TILE_SIZE + 4, 10, 8, "#2a3044");
-      drawRectangle(tableTileX * TILE_SIZE + 3, tableTileY * TILE_SIZE + 4, 10, 2, "#3b4466");
+      drawRectangle(
+        tableTileX * TILE_SIZE + 3,
+        tableTileY * TILE_SIZE + 4,
+        10,
+        8,
+        "#2a3044",
+      );
+      drawRectangle(
+        tableTileX * TILE_SIZE + 3,
+        tableTileY * TILE_SIZE + 4,
+        10,
+        2,
+        "#3b4466",
+      );
       markBlockedTile(tableTileX, tableTileY);
       drawPlant(...interiorTile(7, 0));
       drawPlant(...interiorTile(0, 4));
@@ -212,18 +331,60 @@ export function createOffice(canvas, getGoals) {
         markBlockedTile(tileX, tileY);
       }
       const [coffeeTileX, coffeeTileY] = interiorTile(6, 0);
-      drawRectangle(coffeeTileX * TILE_SIZE + 2, coffeeTileY * TILE_SIZE - 1, 12, 15, "#3a4260");
-      drawRectangle(coffeeTileX * TILE_SIZE + 4, coffeeTileY * TILE_SIZE + 2, 8, 5, "#0b0d14");
-      drawRectangle(coffeeTileX * TILE_SIZE + 11, coffeeTileY * TILE_SIZE + 9, 2, 2, "#ff6b4a");
+      drawRectangle(
+        coffeeTileX * TILE_SIZE + 2,
+        coffeeTileY * TILE_SIZE - 1,
+        12,
+        15,
+        "#3a4260",
+      );
+      drawRectangle(
+        coffeeTileX * TILE_SIZE + 4,
+        coffeeTileY * TILE_SIZE + 2,
+        8,
+        5,
+        "#0b0d14",
+      );
+      drawRectangle(
+        coffeeTileX * TILE_SIZE + 11,
+        coffeeTileY * TILE_SIZE + 9,
+        2,
+        2,
+        "#ff6b4a",
+      );
       markBlockedTile(coffeeTileX, coffeeTileY);
       addSeat(coffeeTileX, coffeeTileY + 1, "u", "coffee");
       const [fridgeTileX, fridgeTileY] = interiorTile(0, 0);
-      drawRectangle(fridgeTileX * TILE_SIZE + 1, fridgeTileY * TILE_SIZE - 2, 14, 18, "#46506b");
-      drawRectangle(fridgeTileX * TILE_SIZE + 12, fridgeTileY * TILE_SIZE + 4, 2, 5, "#0b0d14");
+      drawRectangle(
+        fridgeTileX * TILE_SIZE + 1,
+        fridgeTileY * TILE_SIZE - 2,
+        14,
+        18,
+        "#46506b",
+      );
+      drawRectangle(
+        fridgeTileX * TILE_SIZE + 12,
+        fridgeTileY * TILE_SIZE + 4,
+        2,
+        5,
+        "#0b0d14",
+      );
       markBlockedTile(fridgeTileX, fridgeTileY);
       const [islandTileX, islandTileY] = interiorTile(2, 2);
-      drawRectangle(islandTileX * TILE_SIZE, islandTileY * TILE_SIZE + 2, 3 * TILE_SIZE, TILE_SIZE - 3, "#2d3548");
-      drawRectangle(islandTileX * TILE_SIZE, islandTileY * TILE_SIZE + 2, 3 * TILE_SIZE, 3, "#44506f");
+      drawRectangle(
+        islandTileX * TILE_SIZE,
+        islandTileY * TILE_SIZE + 2,
+        3 * TILE_SIZE,
+        TILE_SIZE - 3,
+        "#2d3548",
+      );
+      drawRectangle(
+        islandTileX * TILE_SIZE,
+        islandTileY * TILE_SIZE + 2,
+        3 * TILE_SIZE,
+        3,
+        "#44506f",
+      );
       markBlockedTile(islandTileX, islandTileY);
       markBlockedTile(islandTileX + 1, islandTileY);
       markBlockedTile(islandTileX + 2, islandTileY);
@@ -235,7 +396,8 @@ export function createOffice(canvas, getGoals) {
       }
       drawPlant(...interiorTile(7, 4));
     }
-    if (layoutRandom() < 0.6 && originX + 10 < columns) drawPlant(originX + 10, originY + roomHeight - 1);
+    if (layoutRandom() < 0.6 && originX + 10 < columns)
+      drawPlant(originX + 10, originY + roomHeight - 1);
   }
   // -- Breadth-first search on the tile grid --
   // Breadth-first search visits the nearest tiles first. It remembers which
@@ -249,7 +411,12 @@ export function createOffice(canvas, getGoals) {
     const previous = new Int32Array(columns * rows).fill(-1);
     previous[start] = start;
     // Check the four orthogonal steps in order. No diagonal step can cut through a wall.
-    const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const directions = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ];
     // Read the queue from the front and append new neighbors at the end. This explores by distance.
     for (let index = 0; index < queue.length && previous[target] < 0; index++) {
       const tile = queue[index];
@@ -259,7 +426,8 @@ export function createOffice(canvas, getGoals) {
         const nextX = x + stepX;
         const nextY = y + stepY;
         // Reject out-of-grid coordinates before indexing. Then skip walls and previously queued tiles.
-        if (nextX < 0 || nextY < 0 || nextX >= columns || nextY >= rows) continue;
+        if (nextX < 0 || nextY < 0 || nextX >= columns || nextY >= rows)
+          continue;
         const neighbor = nextY * columns + nextX;
         if (previous[neighbor] >= 0 || blockedTiles[neighbor]) continue;
         previous[neighbor] = tile;
@@ -286,8 +454,13 @@ export function createOffice(canvas, getGoals) {
       const y = Math.floor(Math.random() * rows);
       if (blockedTiles[y * columns + x]) continue;
       fallback = [x, y];
-      const occupied = avoidOccupied && characters.some((character) =>
-        Math.floor(character.x / TILE_SIZE) === x && Math.floor(character.y / TILE_SIZE) === y);
+      const occupied =
+        avoidOccupied &&
+        characters.some(
+          (character) =>
+            Math.floor(character.x / TILE_SIZE) === x &&
+            Math.floor(character.y / TILE_SIZE) === y,
+        );
       if (!occupied) return fallback;
     }
     return fallback;
@@ -316,7 +489,9 @@ export function createOffice(canvas, getGoals) {
     const preferredSeats = freeSeats.filter((seat) => seat.kind === preference);
     const candidates = preferredSeats.length ? preferredSeats : freeSeats;
     const seat = candidates.length ? pickRandom(candidates) : null;
-    const [targetX, targetY] = seat ? [seat.tileX, seat.tileY] : randomWalkableTile(spawning);
+    const [targetX, targetY] = seat
+      ? [seat.tileX, seat.tileY]
+      : randomWalkableTile(spawning);
     if (character.seat) character.seat.occupant = null;
     character.seat = null;
     if (spawning) {
@@ -358,8 +533,11 @@ export function createOffice(canvas, getGoals) {
     if (!nextTile) {
       character.state = "sit";
       if (!character.seat) character.secondsRemaining = 2 + Math.random() * 4;
-      else if (character.seat.kind === "coffee") character.secondsRemaining = 3 + Math.random() * 3;
-      else character.secondsRemaining = (character.hours > 0 ? 16 : 6) + Math.random() * 16;
+      else if (character.seat.kind === "coffee")
+        character.secondsRemaining = 3 + Math.random() * 3;
+      else
+        character.secondsRemaining =
+          (character.hours > 0 ? 16 : 6) + Math.random() * 16;
       if (character.seat) character.direction = character.seat.facing;
       return;
     }
@@ -377,8 +555,8 @@ export function createOffice(canvas, getGoals) {
       character.y = targetY;
       character.path.shift();
     } else {
-      character.x += dx / distance * step;
-      character.y += dy / distance * step;
+      character.x += (dx / distance) * step;
+      character.y += (dy / distance) * step;
     }
     // The larger movement component determines the direction the sprite faces.
     if (Math.abs(dx) > Math.abs(dy)) character.direction = dx > 0 ? "r" : "l";
@@ -388,15 +566,35 @@ export function createOffice(canvas, getGoals) {
   // -- Character sprites, monitors and frame composition --
   // Layer pixel rectangles for the shadow, head, shirt and legs around the sprite anchor.
   function drawCharacter(character) {
-    const seated = character.state == "sit" && character.seat && character.seat.kind != "coffee",
+    const seated =
+        character.state == "sit" &&
+        character.seat &&
+        character.seat.kind != "coffee",
       walking = character.state == "walk",
       // Truncate the animation phase and take its low bit to alternate the two stride poses.
       stride = walking ? ((elapsedSeconds * 8) | 0) & 1 : 0,
       spriteX = Math.round(character.x) - 5,
-      spriteY = Math.round(character.y) - 15 + (seated ? 3 : 0) - (walking && stride ? 1 : 0),
+      spriteY =
+        Math.round(character.y) -
+        15 +
+        (seated ? 3 : 0) -
+        (walking && stride ? 1 : 0),
       outline = "#0b0d14";
-    if (!seated) drawRectangle(spriteX + 1, Math.round(character.y) - 1, 10, 3, "rgba(0,0,0,.35)");
-    drawRectangle(spriteX + 3, spriteY, 6, 6, character.direction == "u" ? character.hair : character.skin);
+    if (!seated)
+      drawRectangle(
+        spriteX + 1,
+        Math.round(character.y) - 1,
+        10,
+        3,
+        "rgba(0,0,0,.35)",
+      );
+    drawRectangle(
+      spriteX + 3,
+      spriteY,
+      6,
+      6,
+      character.direction == "u" ? character.hair : character.skin,
+    );
     drawRectangle(spriteX + 2, spriteY + 1, 1, 3, character.hair);
     drawRectangle(spriteX + 9, spriteY + 1, 1, 3, character.hair);
     if (character.direction != "u") {
@@ -404,7 +602,14 @@ export function createOffice(canvas, getGoals) {
       if (character.direction == "d") {
         drawRectangle(spriteX + 4, spriteY + 3, 1, 1, outline);
         drawRectangle(spriteX + 7, spriteY + 3, 1, 1, outline);
-      } else drawRectangle(character.direction == "l" ? spriteX + 3 : spriteX + 8, spriteY + 3, 1, 1, outline);
+      } else
+        drawRectangle(
+          character.direction == "l" ? spriteX + 3 : spriteX + 8,
+          spriteY + 3,
+          1,
+          1,
+          outline,
+        );
     }
     drawRectangle(spriteX + 2, spriteY + 6, 8, 6, character.shirt);
     drawRectangle(spriteX + 1, spriteY + 7, 1, 4, character.shirt);
@@ -426,9 +631,16 @@ export function createOffice(canvas, getGoals) {
     canvasContext.drawImage(roomCanvas, 0, 0);
     desks.forEach((desk) => {
       // A reservation lights the monitor only once the character is sitting at that desk.
-      const monitorOn = desk.seat && desk.seat.occupant && desk.seat.occupant.state == "sit";
+      const monitorOn =
+        desk.seat && desk.seat.occupant && desk.seat.occupant.state == "sit";
       drawRectangle(desk.x, desk.y, 12, 9, "#0b0d14");
-      drawRectangle(desk.x + 1, desk.y + 1, 10, 6, monitorOn ? "#22d3ee" : "#10303a");
+      drawRectangle(
+        desk.x + 1,
+        desk.y + 1,
+        10,
+        6,
+        monitorOn ? "#22d3ee" : "#10303a",
+      );
       // Each lit screen has three bars whose widths vary with frame time.
       if (monitorOn)
         for (let i = 0; i < 3; i++)
@@ -441,7 +653,9 @@ export function createOffice(canvas, getGoals) {
           );
       drawRectangle(desk.x + 5, desk.y + 9, 2, 2, "#0b0d14");
     });
-    [...characters].sort((first, second) => first.y - second.y).forEach(drawCharacter);
+    [...characters]
+      .sort((first, second) => first.y - second.y)
+      .forEach(drawCharacter);
     drawLabels();
   }
   // -- Light theme palette --
@@ -467,7 +681,8 @@ export function createOffice(canvas, getGoals) {
     }
     // Lift dark room colors, then choose the matching RGB sector and round channels down.
     const newLightness = 0.97 - 0.88 * lightness,
-      chroma = (1 - Math.abs(2 * newLightness - 1)) * Math.min(1, saturation * 0.75),
+      chroma =
+        (1 - Math.abs(2 * newLightness - 1)) * Math.min(1, saturation * 0.75),
       secondary = chroma * (1 - Math.abs((hue % 2) - 1)),
       offset = newLightness - chroma / 2,
       channels = [
@@ -485,9 +700,17 @@ export function createOffice(canvas, getGoals) {
   // Position, path, seat and timers drive behavior. Palette fields drive the sprite drawing.
   function spawnCharacter(goal) {
     const character = {
-      x: 0, y: 0, path: [], seat: null, state: "sit", secondsRemaining: 0, direction: "d",
-      skin: pickRandom(skinColors), hair: pickRandom(hairColors),
-      casualShirt: pickRandom(shirtColors), pants: pickRandom(["#252b40", "#1c2030", "#3a3350"]),
+      x: 0,
+      y: 0,
+      path: [],
+      seat: null,
+      state: "sit",
+      secondsRemaining: 0,
+      direction: "d",
+      skin: pickRandom(skinColors),
+      hair: pickRandom(hairColors),
+      casualShirt: pickRandom(shirtColors),
+      pants: pickRandom(["#252b40", "#1c2030", "#3a3350"]),
     };
     assignGoal(character, goal);
     chooseDestination(character, true);
@@ -513,8 +736,10 @@ export function createOffice(canvas, getGoals) {
       const character = characters.pop();
       if (character.seat) character.seat.occupant = null;
     }
-    for (const [index, character] of characters.entries()) assignGoal(character, goals[index]);
-    while (characters.length < desiredCount) spawnCharacter(goals[characters.length]);
+    for (const [index, character] of characters.entries())
+      assignGoal(character, goals[index]);
+    while (characters.length < desiredCount)
+      spawnCharacter(goals[characters.length]);
   }
 
   // Center goal names above their sprites and clamp the labels to the canvas bounds.
@@ -524,25 +749,60 @@ export function createOffice(canvas, getGoals) {
     canvasContext.textAlign = "center";
     for (const character of characters) {
       if (!character.name) continue;
-      const width = Math.min(canvasWidth, Math.ceil(canvasContext.measureText(character.name).width) + 4);
-      const center = Math.min(canvasWidth - width / 2, Math.max(width / 2, Math.round(character.x)));
-      const seated = character.state === "sit" && character.seat && character.seat.kind !== "coffee";
+      const width = Math.min(
+        canvasWidth,
+        Math.ceil(canvasContext.measureText(character.name).width) + 4,
+      );
+      const center = Math.min(
+        canvasWidth - width / 2,
+        Math.max(width / 2, Math.round(character.x)),
+      );
+      const seated =
+        character.state === "sit" &&
+        character.seat &&
+        character.seat.kind !== "coffee";
       const preferredY = Math.round(character.y) - (seated ? 20 : 23);
       let labelY = Math.max(0, Math.min(canvasHeight - 10, preferredY));
-      const overlaps = (y) => occupied.some((label) =>
-        Math.abs(label.center - center) < (label.width + width) / 2 && Math.abs(label.y - y) < 10);
+      const overlaps = (y) =>
+        occupied.some(
+          (label) =>
+            Math.abs(label.center - center) < (label.width + width) / 2 &&
+            Math.abs(label.y - y) < 10,
+        );
       // On a narrow canvas, find a nearby free label row when actors bunch up.
-      for (let offset = 0; overlaps(labelY) && offset < canvasHeight; offset += 10) {
+      for (
+        let offset = 0;
+        overlaps(labelY) && offset < canvasHeight;
+        offset += 10
+      ) {
         const above = labelY - offset;
         const below = labelY + offset;
         if (above >= 0 && !overlaps(above)) labelY = above;
-        else if (below <= canvasHeight - 10 && below >= 0 && !overlaps(below)) labelY = below;
+        else if (below <= canvasHeight - 10 && below >= 0 && !overlaps(below))
+          labelY = below;
       }
       occupied.push({ center, width, y: labelY });
-      drawRectangle(Math.floor(center - width / 2), labelY, width, 9, "rgba(9,10,15,.82)");
-      drawRectangle(Math.floor(center - width / 2), labelY + 9, width, 1, character.shirt);
+      drawRectangle(
+        Math.floor(center - width / 2),
+        labelY,
+        width,
+        9,
+        "rgba(9,10,15,.82)",
+      );
+      drawRectangle(
+        Math.floor(center - width / 2),
+        labelY + 9,
+        width,
+        1,
+        character.shirt,
+      );
       canvasContext.fillStyle = "#fff";
-      canvasContext.fillText(character.name, center, labelY + 7, Math.max(1, width - 4));
+      canvasContext.fillText(
+        character.name,
+        center,
+        labelY + 7,
+        Math.max(1, width - 4),
+      );
     }
   }
 
@@ -616,8 +876,14 @@ export function createOffice(canvas, getGoals) {
   addEventListener("resize", resizeOffice);
   // Pointer motion offsets the backdrop through CSS and leaves tile coordinates unchanged.
   addEventListener("pointermove", (event) => {
-    canvas.style.setProperty("--ax", (0.5 - event.clientX / innerWidth) * 20 + "px");
-    canvas.style.setProperty("--ay", (0.5 - event.clientY / innerHeight) * 14 + "px");
+    canvas.style.setProperty(
+      "--ax",
+      (0.5 - event.clientX / innerWidth) * 20 + "px",
+    );
+    canvas.style.setProperty(
+      "--ay",
+      (0.5 - event.clientY / innerHeight) * 14 + "px",
+    );
   });
   resizeOffice();
   // Reduced-motion mode keeps the initial scene and goal updates without the walking loop.

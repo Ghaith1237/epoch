@@ -1,4 +1,10 @@
 // Bind the compact Plan editor to targeted server changes.
+
+//
+// PLAN CHANGES
+// mountPlanEditor() - Connects the plan editor to its save, archive and delete actions.
+//
+
 import { availableTransfers } from "./weekRules.mjs";
 import { confirmDeletion, escapeHtml } from "./ui.js";
 

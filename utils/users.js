@@ -1,4 +1,13 @@
 // Private account storage
+
+//
+// ACCOUNT STORAGE
+// initializeUsers() - Creates the account file if needed and checks that it can be read.
+// readUsers()       - Loads the saved accounts.
+// writeUsers()      - Replaces the account file after the new copy is fully written.
+// addUser()         - Adds an account if its email is available.
+//
+
 const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");

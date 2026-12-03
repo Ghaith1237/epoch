@@ -1,10 +1,30 @@
 // Bind task editors and lists. One controller shares drag state across a view.
+
+//
+// HTML GENERATION
+// goalOptions() - Generates goal dropdown options.
+// taskEditor()  - Generates task creation controls.
+// taskRows()    - Generates existing task rows.
+//
+// TASK CONTROLLER
+// createTaskController() - Shares task interaction state.
+// locationFor()          - Identifies daily or weekly list.
+// bindEditor()           - Handles task creation.
+// bindList()             - Handles completion, editing,
+//                          deletion and drag-and-drop.
+//
+// TASK EDITING
+// editTask() - Opens editing dialog and submits changes.
+//
+
 import { hoursOverBudget } from "./stats.js";
 import { animateCompletion, escapeHtml } from "./ui.js";
 
 function goalOptions(goals, selectedGoalId) {
-  const options = goals.map((goal) =>
-    `<option value="${goal.id}" ${goal.id === selectedGoalId ? "selected" : ""}>${escapeHtml(goal.name)}</option>`);
+  const options = goals.map(
+    (goal) =>
+      `<option value="${goal.id}" ${goal.id === selectedGoalId ? "selected" : ""}>${escapeHtml(goal.name)}</option>`,
+  );
   return '<option value="">No goal</option>' + options.join("");
 }
 
@@ -18,15 +38,19 @@ export function taskEditor(goals, selectedGoalId) {
 
 // Escape user text in both display labels and attributes, and link each row by its stable ID.
 export function taskRows(tasks, goals) {
-  return tasks.map((task) => {
-    const goal = goals.find((entry) => entry.id === task.goalId);
-    const marker = goal ? `<span class="ch" title="${escapeHtml(goal.name)}" style="--c:${goal.color}"></span>` : "";
-    return `<div class="task ${task.done ? "done" : ""}" draggable="true" data-id="${task.id}">
+  return tasks
+    .map((task) => {
+      const goal = goals.find((entry) => entry.id === task.goalId);
+      const marker = goal
+        ? `<span class="ch" title="${escapeHtml(goal.name)}" style="--c:${goal.color}"></span>`
+        : "";
+      return `<div class="task ${task.done ? "done" : ""}" draggable="true" data-id="${task.id}">
       <button class="cb" aria-label="Toggle"><svg viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3"/></svg></button>
       <button class="tt edit-task" title="Edit task" aria-label="Edit task: ${escapeHtml(task.text)}">${escapeHtml(task.text)}</button>${marker}
       <button class="x" aria-label="Delete">✕</button>
     </div>`;
-  }).join("");
+    })
+    .join("");
 }
 
 // Bind a group of task lists together so one drag can move a task across cards.
@@ -58,11 +82,19 @@ export function createTaskController({ plan, week, state, save, notify }) {
       if (field.readOnly) return;
       // Keep the draft visible while saving and clear it only on success.
       field.readOnly = true;
-      save("/tasks", "POST", { ...locationFor(card), text, goalId: state.selectedGoalId }, "", (confirmedPlan) => {
-        field.value = "";
-        const excess = hoursOverBudget(confirmedPlan.weeks[week.number - 1]);
-        if (excess) notify(`Over budget by ${excess}h this week`);
-      }).finally(() => { field.readOnly = false; });
+      save(
+        "/tasks",
+        "POST",
+        { ...locationFor(card), text, goalId: state.selectedGoalId },
+        "",
+        (confirmedPlan) => {
+          field.value = "";
+          const excess = hoursOverBudget(confirmedPlan.weeks[week.number - 1]);
+          if (excess) notify(`Over budget by ${excess}h this week`);
+        },
+      ).finally(() => {
+        field.readOnly = false;
+      });
     };
   }
 
@@ -71,13 +103,15 @@ export function createTaskController({ plan, week, state, save, notify }) {
     if (week.completed) {
       for (const row of card.querySelectorAll(".task")) {
         row.draggable = false;
-        for (const button of row.querySelectorAll("button")) button.disabled = true;
+        for (const button of row.querySelectorAll("button"))
+          button.disabled = true;
       }
       return;
     }
     for (const row of card.querySelectorAll(".task")) {
       const task = tasks.find((entry) => entry.id === row.dataset.id);
-      row.querySelector(".edit-task").onclick = () => editTask(task, plan.goals, save);
+      row.querySelector(".edit-task").onclick = () =>
+        editTask(task, plan.goals, save);
       row.querySelector(".cb").onclick = (event) => {
         const button = event.currentTarget;
         button.disabled = true;
@@ -99,7 +133,8 @@ export function createTaskController({ plan, week, state, save, notify }) {
       row.ondragend = () => {
         draggedTask = null;
         row.classList.remove("dragging");
-        for (const target of document.querySelectorAll(".day.over")) target.classList.remove("over");
+        for (const target of document.querySelectorAll(".day.over"))
+          target.classList.remove("over");
       };
     }
     card.ondragover = (event) => {
@@ -115,14 +150,18 @@ export function createTaskController({ plan, week, state, save, notify }) {
       event.preventDefault();
       card.classList.remove("over");
       if (!draggedTask || draggedTask.tasks === tasks) return;
-      save("/tasks/" + draggedTask.task.id, "PATCH", locationFor(card), "Moved");
+      save(
+        "/tasks/" + draggedTask.task.id,
+        "PATCH",
+        locationFor(card),
+        "Moved",
+      );
       draggedTask = null;
     };
   }
 
   return { bindEditor, bindList };
 }
-
 
 // Edit text and goal together using the existing authenticated task update.
 function editTask(task, goals, save) {
@@ -140,9 +179,16 @@ function editTask(task, goals, save) {
     event.preventDefault();
     const button = form.querySelector(".btn");
     button.disabled = true;
-    await save("/tasks/" + task.id, "PATCH", {
-      text: form.elements.text.value.trim(), goalId: form.elements.goal.value,
-    }, "Saved", () => dialog.close());
+    await save(
+      "/tasks/" + task.id,
+      "PATCH",
+      {
+        text: form.elements.text.value.trim(),
+        goalId: form.elements.goal.value,
+      },
+      "Saved",
+      () => dialog.close(),
+    );
     button.disabled = false;
   };
   dialog.onclose = () => dialog.remove();

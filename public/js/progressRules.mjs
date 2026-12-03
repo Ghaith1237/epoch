@@ -1,4 +1,11 @@
 // Share genuine weekly consistency and daily streak rules with Express.
+
+//
+// finishedWeekCount() - Counts explicitly finished weeks.
+// elapsedWeeks()      - Finds weeks whose end dates passed.
+// calculateStreak()   - Counts consecutive active dates.
+//
+
 import { addDays } from "./dates.mjs";
 import { planningDate } from "./weekRules.mjs";
 
@@ -18,7 +25,8 @@ export function calculateStreak(plan, today = planningDate()) {
   const activeDates = new Set();
   for (const week of plan.weeks) {
     for (const day of week.days) {
-      if (day.date <= today && day.tasks.some((task) => task.done)) activeDates.add(day.date);
+      if (day.date <= today && day.tasks.some((task) => task.done))
+        activeDates.add(day.date);
     }
   }
   // Count backward from today, or yesterday if there is still time to do today's work.

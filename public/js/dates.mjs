@@ -1,6 +1,15 @@
 // Calendar dates use YYYY-MM-DD. UTC arithmetic keeps daylight saving out of
 // day counts, while the browser's local calendar determines what today means.
 
+//
+// CALENDAR DATES
+// isCalendarDate()   - Checks that a date exists on the calendar.
+// addDays()          - Moves a date forward or backward by whole days.
+// differenceInDays() - Counts the days between two dates.
+// todayDate()        - Returns today's date in the browser's local time.
+// displayDate()      - Formats a stored date for display.
+//
+
 const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
 
 // Round-trip the date to reject values JavaScript would normalize, such as February 30.
